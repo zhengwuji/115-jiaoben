@@ -368,7 +368,7 @@ const PreferencesContent = defineComponent({
                     <ActionRow
                       label="访问官方 115 网页版"
                       description="携带 ?stay=115 临时停留在官方页面"
-                      onClick={() => window.open('https://115.com/?ct=file&stay=115', '_blank', 'noopener,noreferrer')}
+                      onClick={() => window.open('https://115.com/storage/allfiles?cid=0&mode=wangpan&stay=115', '_blank', 'noopener,noreferrer')}
                     />
                   </FieldGroup>
                   <FieldGroup title="图片浏览" label="图片浏览">

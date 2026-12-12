@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         115Master
 // @namespace    115Master
-// @version      2.0.1
+// @version      2.0.2
 // @author       cbingb666
 // @description  115网盘脚本 | 超越所见
 // @license      MIT
