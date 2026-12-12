@@ -1,0 +1,556 @@
+import type { FieldRowSlotProps, SelectOption } from '@115master/ui'
+import type { PropType, SlotsType, VNodeChild } from 'vue'
+import type {
+  PlayerPreferenceSection,
+  PreferenceSection,
+  PreferenceSectionRoot,
+} from './sections'
+import type { BrowsingPreferenceKey } from '@/hooks/useBrowsingPreferences'
+import type { DriveListMode } from '@/hooks/useDriveListMode'
+import type { IconValue } from '@/icons'
+import type { ImageClickZoom } from '@/utils/userSettings'
+import { GM_info } from '$'
+import { ActionRow, FieldGroup, FieldRow, Input, scrollbar, Select, Switch, vScrollFade } from '@115master/ui'
+import { playerCoreMetadata } from 'virtual:player-core-metadata'
+import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import PKG from '@/../package.json'
+import { useSponsorDialog } from '@/components/Sponsor'
+import ThemeToggle from '@/components/ThemeToggle'
+import { useBrowsingPreferences } from '@/hooks/useBrowsingPreferences'
+import { useDebugMode } from '@/hooks/useDebugMode'
+import { useDriveListMode } from '@/hooks/useDriveListMode'
+import { useSearchPreferences } from '@/hooks/useSearchPreferences'
+import { I, Icon } from '@/icons'
+import { openExternalLinkInTab } from '@/utils/openExternalLinkInTab'
+import { IMAGE_CLICK_ZOOM_VALUES } from '@/utils/userSettings'
+import { ABOUT_LINKS, ABOUT_SPONSOR } from './aboutLinks'
+import AccountPreferences from './AccountPreferences'
+import CachePreferences from './CachePreferences'
+import { MotionPreferenceSelect } from './MotionPreferenceSelect'
+import PlayerPreferences from './PlayerPreferences'
+import { PreferenceHelp } from './PreferenceHelp'
+import { PLAYER_PREFERENCE_SECTIONS, PREFERENCE_SECTIONS } from './sections'
+
+const ICONS = {
+  account: I.ACCOUNT,
+  display: I.THEME_LIGHT,
+  search: I.SEARCH,
+  cache: I.CACHE,
+  player: I.PLAY,
+  about: I.ABOUT,
+} satisfies Record<PreferenceSectionRoot, IconValue>
+
+const PLAYER_ICONS = {
+  play: I.PLAY,
+  controls: I.SETTINGS,
+  shortcuts: I.SHORTCUTS,
+} satisfies Record<PlayerPreferenceSection, IconValue>
+
+const DESKTOP_MQ = '(min-width: 640px)'
+const MOVIE_INFO_HELP = '根据文件命名匹配影片信息\n支持：JavDB、JavBus'
+const ACTRESS_AVATAR_HELP = '根据文件夹名称预览演员头像'
+
+interface BrowsingToggleRow {
+  key: BrowsingPreferenceKey
+  id: string
+  label: string
+  helpTitle: string
+  helpText: string
+}
+
+const DRIVE_BROWSING_ROWS: readonly BrowsingToggleRow[] = [
+  {
+    key: 'enableFilelistPreview',
+    id: 'pref-drive-filelist-preview',
+    label: '预览视频多帧截图',
+    helpTitle: '视频多帧截图预览帮助',
+    helpText: '开启后在 Space 与官方列表为所有视频生成多帧时间轴截图，支持悬停切帧与点击大图浏览。',
+  },
+  {
+    key: 'enableCardHoverVideoPreview',
+    id: 'pref-drive-card-hover-preview',
+    label: '悬停卡片快览播放',
+    helpTitle: '悬停卡片快览播放帮助',
+    helpText: '关闭后悬停视频卡片可自由滑切多帧截图，不会自动启动流式视频快览；仍可点击卡片左下角按钮手动快览。',
+  },
+  {
+    key: 'showDriveActressAvatar',
+    id: 'pref-drive-actress-avatar',
+    label: '预览演员头像',
+    helpTitle: '文件浏览预览演员头像帮助',
+    helpText: ACTRESS_AVATAR_HELP,
+  },
+]
+
+const OFFICIAL_BROWSING_ROWS: readonly BrowsingToggleRow[] = [
+  {
+    key: 'autoEnterMasterSpace',
+    id: 'pref-auto-enter-master-space',
+    label: '打开 115 网页默认进入 115Master',
+    helpTitle: '默认进入 115Master 帮助',
+    helpText: '开启后访问 115 网盘网页或新版文件页时自动跳转到 115Master Space；可在 URL 附加 ?stay=115 临时留在官方页面。',
+  },
+  {
+    key: 'enableMagnetOfflineTask',
+    id: 'pref-enable-magnet-offline-task',
+    label: 'Magnet 链接一键离线',
+    helpTitle: 'Magnet 链接一键离线帮助',
+    helpText: '开启后注册浏览器 magnet:// 协议处理程序，点击磁力链接可直接中转打开离线任务。',
+  },
+  {
+    key: 'showOfficialMoviePreview',
+    id: 'pref-official-movie-preview',
+    label: '预览影片资料',
+    helpTitle: '官方文件浏览预览影片资料帮助',
+    helpText: MOVIE_INFO_HELP,
+  },
+  {
+    key: 'showOfficialActressAvatar',
+    id: 'pref-official-actress-avatar',
+    label: '预览演员头像',
+    helpTitle: '官方文件浏览预览演员头像帮助',
+    helpText: ACTRESS_AVATAR_HELP,
+  },
+]
+
+const PLAYER_BROWSING_ROWS: readonly BrowsingToggleRow[] = [
+  {
+    key: 'showPlayerMovieInfo',
+    id: 'pref-player-movie-info',
+    label: '展示影片信息',
+    helpTitle: '播放页展示影片信息帮助',
+    helpText: MOVIE_INFO_HELP,
+  },
+  {
+    key: 'autoPlayNextAfterDelete',
+    id: 'pref-auto-play-next-after-delete',
+    label: '删除当前文件后自动播放下一集',
+    helpTitle: '删除后自动播放下一集帮助',
+    helpText: '开启后在播放页删除当前视频时优先切换到播放列表的下一集，没有下一集时返回所在目录。',
+  },
+]
+
+const DRIVE_LIST_MODE_OPTIONS: readonly SelectOption<DriveListMode>[] = [
+  { value: 'pagination', label: '分页加载' },
+  { value: 'infinite', label: '滚动无限加载' },
+]
+
+const IMAGE_CLICK_ZOOM_OPTIONS = IMAGE_CLICK_ZOOM_VALUES.map(value => ({
+  value,
+  label: `${value}×`,
+}))
+
+function renderToggleRow(row: {
+  id: string
+  label: string
+  helpTitle: string
+  helpText: string
+  checked: boolean
+  onChange: (checked: boolean) => void
+}) {
+  return (
+    <FieldRow key={row.id} label={row.label} htmlFor={row.id}>
+      {{
+        labelAddon: () => <PreferenceHelp title={row.helpTitle} text={row.helpText} />,
+        default: ({ id }: FieldRowSlotProps) => (
+          <Switch
+            id={id}
+            size="sm"
+            modelValue={row.checked}
+            onUpdate:modelValue={row.onChange}
+          />
+        ),
+      }}
+    </FieldRow>
+  )
+}
+
+const PreferencesContent = defineComponent({
+  name: 'PreferencesContent',
+
+  directives: { 'scroll-fade': vScrollFade },
+
+  props: {
+    section: {
+      type: Array as unknown as PropType<PreferenceSection | null>,
+      default: null,
+    },
+  },
+
+  emits: {
+    'update:section': (_section: PreferenceSection) => true,
+    'loggedOut': () => true,
+  },
+
+  slots: Object as SlotsType<{
+    sidebarHeader?: () => VNodeChild
+    header?: () => VNodeChild
+  }>,
+
+  setup(props, { emit, slots }) {
+    const mode = useDriveListMode()
+    const browsing = useBrowsingPreferences()
+    const search = useSearchPreferences()
+    const debugMode = useDebugMode()
+    const openSponsor = useSponsorDialog()
+    const isDesktop = ref(
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia(DESKTOP_MQ).matches
+        : false,
+    )
+    let mql: MediaQueryList | undefined
+
+    onMounted(() => {
+      mql = window.matchMedia(DESKTOP_MQ)
+      isDesktop.value = mql.matches
+      mql.addEventListener('change', onChange)
+    })
+
+    onBeforeUnmount(() => {
+      mql?.removeEventListener('change', onChange)
+    })
+
+    function onChange(e: MediaQueryListEvent) {
+      isDesktop.value = e.matches
+    }
+
+    /** 桌面端无选中时回退到第一项,移动端保持 null 表示一级菜单 */
+    const display = computed<PreferenceSectionRoot | null>(() => {
+      if (props.section)
+        return props.section[0]
+      return isDesktop.value ? PREFERENCE_SECTIONS[0].id : null
+    })
+
+    function pick(section: PreferenceSection) {
+      emit('update:section', section)
+    }
+
+    function renderBrowsingRows(rows: readonly BrowsingToggleRow[]) {
+      return rows.map(row => renderToggleRow({
+        ...row,
+        checked: browsing[row.key].value,
+        onChange: checked => browsing[row.key].value = checked,
+      }))
+    }
+
+    function renderDesktopNav() {
+      return (
+        <div class="app-dialog-sider flex min-h-0 w-44 shrink-0 flex-col">
+          {slots.sidebarHeader?.()}
+          <nav
+            v-scroll-fade="compact"
+            aria-label="偏好设置分类"
+            class={[
+              ...scrollbar('sm'),
+              'flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-y-none px-3 pt-5 pb-4',
+            ]}
+          >
+            {PREFERENCE_SECTIONS.map(section => (
+              <div key={section.id} class="flex flex-col gap-1">
+                <button
+                  type="button"
+                  class={[
+                    'flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors ease-[var(--ui-ease-standard)]',
+                    display.value === section.id
+                      ? section.id === 'player'
+                        ? 'text-base-content hover:bg-base-content/5 font-medium'
+                        : 'bg-base-content/10 hover:bg-base-content/15 text-base-content font-medium'
+                      : 'text-base-content/60 hover:bg-base-content/5 hover:text-base-content',
+                  ]}
+                  aria-expanded={section.id === 'player' ? display.value === 'player' : undefined}
+                  aria-current={display.value === section.id && section.id !== 'player' ? 'page' : undefined}
+                  onClick={() => pick(section.desktop ?? section.target)}
+                >
+                  <Icon name={ICONS[section.id]} class="text-base" />
+                  <span>{section.label}</span>
+                </button>
+
+                {section.id === 'player' && display.value === 'player' && (
+                  <div class="ml-5 flex flex-col gap-1 pl-3">
+                    {PLAYER_PREFERENCE_SECTIONS.map(child => (
+                      <button
+                        key={child.id}
+                        type="button"
+                        class={[
+                          'cursor-pointer rounded-lg px-3 py-1.5 text-left text-sm transition-colors ease-[var(--ui-ease-standard)]',
+                          props.section?.[0] === 'player' && props.section[1] === child.id
+                            ? 'bg-base-content/10 hover:bg-base-content/15 text-base-content font-medium'
+                            : 'text-base-content/60 hover:bg-base-content/5 hover:text-base-content',
+                        ]}
+                        aria-current={props.section?.[0] === 'player' && props.section[1] === child.id ? 'page' : undefined}
+                        onClick={() => pick(child.target)}
+                      >
+                        {child.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ))}
+          </nav>
+        </div>
+      )
+    }
+
+    function renderMobileNav() {
+      return (
+        <nav aria-label="偏好设置分类" class="w-full">
+          <FieldGroup>
+            {PREFERENCE_SECTIONS.map(section => (
+              <ActionRow key={section.id} label={section.label} onClick={() => pick(section.target)}>
+                {{ leading: () => <Icon name={ICONS[section.id]} aria-hidden="true" /> }}
+              </ActionRow>
+            ))}
+          </FieldGroup>
+        </nav>
+      )
+    }
+
+    return () => {
+      const showMenu = props.section === null
+
+      return (
+        <div class="relative flex flex-1 flex-col gap-4 sm:min-h-0 sm:flex-row sm:gap-0">
+          {isDesktop.value ? renderDesktopNav() : showMenu && renderMobileNav()}
+
+          <div
+            class={[
+              'min-w-0 flex-1 flex-col sm:flex sm:min-h-0',
+              showMenu ? 'hidden' : 'flex',
+            ]}
+          >
+            {slots.header?.()}
+            <div
+              v-scroll-fade={isDesktop.value && display.value !== 'player'}
+              class={[
+                'flex flex-1 flex-col sm:block sm:min-h-0',
+                display.value === 'player'
+                  ? 'sm:overflow-hidden'
+                  : 'sm:overflow-y-auto sm:overscroll-y-none sm:p-6',
+              ]}
+            >
+              {display.value === 'display' && (
+                <div class="flex flex-col gap-7">
+                  <FieldGroup title="显示" label="显示与浏览">
+                    <FieldRow label="主题">
+                      {({ id }: FieldRowSlotProps) => (
+                        <span class="w-40 max-w-3/5 shrink-0">
+                          <ThemeToggle id={id} />
+                        </span>
+                      )}
+                    </FieldRow>
+                    <FieldRow label="动画">
+                      {({ id }: FieldRowSlotProps) => (
+                        <span class="w-40 max-w-3/5 shrink-0">
+                          <MotionPreferenceSelect id={id} />
+                        </span>
+                      )}
+                    </FieldRow>
+                  </FieldGroup>
+                  <FieldGroup title="文件浏览" label="文件浏览">
+                    <FieldRow label="加载方式" htmlFor="drive-list-load-mode">
+                      {({ id }: FieldRowSlotProps) => (
+                        <Select<DriveListMode>
+                          id={id}
+                          aria-label="加载方式"
+                          size="sm"
+                          class="w-40 max-w-3/5 shrink-0"
+                          options={DRIVE_LIST_MODE_OPTIONS}
+                          modelValue={mode.value}
+                          onUpdate:modelValue={value => mode.value = value}
+                        />
+                      )}
+                    </FieldRow>
+                    {renderBrowsingRows(DRIVE_BROWSING_ROWS)}
+                  </FieldGroup>
+                  <FieldGroup title="官方文件浏览" label="官方文件浏览">
+                    {renderBrowsingRows(OFFICIAL_BROWSING_ROWS)}
+                    <ActionRow
+                      label="访问官方 115 网页版"
+                      description="携带 ?stay=115 临时停留在官方页面"
+                      onClick={() => window.open('https://115.com/?ct=file&stay=115', '_blank', 'noopener,noreferrer')}
+                    />
+                  </FieldGroup>
+                  <FieldGroup title="图片浏览" label="图片浏览">
+                    <FieldRow
+                      label="图片单击放大倍率"
+                      htmlFor="image-click-zoom"
+                      description="以图片的初始显示尺寸为基准。"
+                    >
+                      {({ id, describedBy }: FieldRowSlotProps) => (
+                        <Select<ImageClickZoom>
+                          id={id}
+                          aria-describedby={describedBy}
+                          size="sm"
+                          class="w-40 max-w-3/5 shrink-0"
+                          options={IMAGE_CLICK_ZOOM_OPTIONS}
+                          modelValue={browsing.imageClickZoom.value}
+                          onUpdate:modelValue={value => browsing.imageClickZoom.value = value}
+                        />
+                      )}
+                    </FieldRow>
+                  </FieldGroup>
+                  <FieldGroup title="播放页" label="播放页">
+                    {renderBrowsingRows(PLAYER_BROWSING_ROWS)}
+                  </FieldGroup>
+                </div>
+              )}
+
+              {display.value === 'search' && (
+                <div class="flex flex-col gap-7">
+                  <FieldGroup title="搜索历史" label="搜索历史">
+                    <FieldRow label="保留条数" htmlFor="search-history-limit">
+                      {{
+                        labelAddon: () => (
+                          <PreferenceHelp
+                            title="搜索历史帮助"
+                            text="设为 0 不保留搜索历史。减少条数会删除较早的记录。"
+                          />
+                        ),
+                        default: ({ id }: FieldRowSlotProps) => (
+                          <Input
+                            id={id}
+                            type="number"
+                            min="0"
+                            max={Number.MAX_SAFE_INTEGER}
+                            step="1"
+                            size="sm"
+                            class="w-24 shrink-0"
+                            value={search.limit.value}
+                            onChange={(event) => {
+                              const input = event.target as HTMLInputElement
+                              if (input.value !== '' && input.validity.valid)
+                                search.limit.value = input.valueAsNumber
+                              input.value = String(search.limit.value)
+                            }}
+                          />
+                        ),
+                      }}
+                    </FieldRow>
+                  </FieldGroup>
+                </div>
+              )}
+
+              {display.value === 'cache' && <CachePreferences />}
+
+              {display.value === 'account' && (
+                <AccountPreferences onLoggedOut={() => emit('loggedOut')} />
+              )}
+
+              {display.value === 'player' && props.section?.length === 1 && !isDesktop.value && (
+                <nav aria-label="播放器偏好分类">
+                  <FieldGroup>
+                    {PLAYER_PREFERENCE_SECTIONS.map(section => (
+                      <ActionRow key={section.id} label={section.label} onClick={() => pick(section.target)}>
+                        {{ leading: () => <Icon name={PLAYER_ICONS[section.id]} aria-hidden="true" /> }}
+                      </ActionRow>
+                    ))}
+                  </FieldGroup>
+                </nav>
+              )}
+
+              {display.value === 'player' && (props.section?.length !== 1 || isDesktop.value) && (
+                <PlayerPreferences
+                  tab={props.section?.[0] === 'player' ? (props.section[1] ?? 'play') : 'play'}
+                />
+              )}
+
+              {display.value === 'about' && (
+                <div class="flex flex-col gap-7">
+                  <FieldGroup title="应用" label="应用信息">
+                    <FieldRow label={GM_info?.script?.name ?? '115Master'} htmlFor={false}>
+                      {() => (
+                        <span class="ui-text-muted shrink-0 text-xs tabular-nums">
+                          v
+                          {PKG.version}
+                        </span>
+                      )}
+                    </FieldRow>
+                  </FieldGroup>
+                  <FieldGroup title="调试" label="调试">
+                    <FieldRow label="调试模式" htmlFor="debug-mode">
+                      {{
+                        labelAddon: () => (
+                          <PreferenceHelp
+                            title="调试模式帮助"
+                            text="开启后在文件列表显示番号提取结果，并在播放器进度条下方显示预览图采样状态。"
+                          />
+                        ),
+                        default: ({ id }: FieldRowSlotProps) => (
+                          <Switch
+                            id={id}
+                            size="sm"
+                            modelValue={debugMode.value}
+                            onUpdate:modelValue={value => debugMode.value = value}
+                          />
+                        ),
+                      }}
+                    </FieldRow>
+                  </FieldGroup>
+                  <FieldGroup title="播放内核" label="播放内核" as="dl">
+                    <FieldRow label="Native" class="flex-wrap">
+                      {() => (
+                        <span class="ui-text-muted block text-right text-xs">
+                          浏览器内置
+                        </span>
+                      )}
+                    </FieldRow>
+                    {playerCoreMetadata.map(core => (
+                      <FieldRow key={core.name} label={core.name} class="flex-wrap">
+                        {() => (
+                          <div class="ui-text-muted max-w-full text-right text-xs">
+                            <div class="break-all tabular-nums">
+                              v
+                              {core.version}
+                            </div>
+                            <div class="mt-1 flex flex-wrap items-baseline justify-end gap-x-1.5 gap-y-1">
+                              <span>{core.upstream ? '上游提交' : 'Commit'}</span>
+                              {core.commitUrl
+                                ? (
+                                    <a
+                                      class="link font-mono"
+                                      href={core.commitUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`${core.name} ${core.upstream ? '上游提交' : 'Commit'} ${core.commit.slice(0, 7)}`}
+                                    >
+                                      {core.commit.slice(0, 7)}
+                                    </a>
+                                  )
+                                : <code>{core.commit.slice(0, 7)}</code>}
+                            </div>
+                            {core.patched && <div class="mt-1">含本地补丁</div>}
+                          </div>
+                        )}
+                      </FieldRow>
+                    ))}
+                  </FieldGroup>
+                  <FieldGroup title="相关链接" label="相关链接">
+                    {ABOUT_LINKS.map(item => (
+                      <ActionRow
+                        key={item.title}
+                        label={item.title}
+                        href={item.href}
+                        target="_blank"
+                        rel={item.rel}
+                        title={item.title}
+                        onClick={event => openExternalLinkInTab(event, item.href)}
+                      >
+                        {{ leading: () => <Icon name={item.icon} aria-hidden="true" /> }}
+                      </ActionRow>
+                    ))}
+                    <ActionRow label={ABOUT_SPONSOR.title} aria-haspopup="dialog" onClick={openSponsor}>
+                      {{ leading: () => <Icon name={ABOUT_SPONSOR.icon} aria-hidden="true" /> }}
+                    </ActionRow>
+                  </FieldGroup>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )
+    }
+  },
+})
+
+export default PreferencesContent

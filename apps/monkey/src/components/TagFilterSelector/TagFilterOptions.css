@@ -1,0 +1,16 @@
+.tag-filter--scrollable {
+  display: flex;
+  flex-direction: column;
+  max-block-size: min(35dvh + 10rem, 100dvh - 8rem);
+}
+
+[data-ui-dialog-panel]:has(> .ui-dialog__content > .tag-filter--picker) {
+  block-size: 40rem;
+}
+
+.tag-filter--scrollable.tag-filter--picker {
+  margin-inline: -1.25rem;
+  inline-size: calc(100% + 2.5rem);
+  block-size: 100%;
+  max-block-size: none;
+}

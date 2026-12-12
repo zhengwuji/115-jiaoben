@@ -1,0 +1,79 @@
+/* One tonal palette and cadence for skeletons, shimmer text and spinners.
+ * Resolve at each theme boundary so nested theme previews recalculate. */
+:root,
+[data-theme] {
+  --ui-loading-duration: 1.8s;
+  --ui-loading-angle: 105deg;
+  --ui-loading-surface: color-mix(in oklab, var(--color-base-content) 8%, transparent);
+  --ui-loading-sheen: color-mix(in oklab, var(--color-base-100) 70%, transparent);
+  --ui-loading-track: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  --ui-loading-text-base: var(--ui-content-muted);
+  --ui-loading-text-highlight: var(--color-base-content);
+}
+
+[data-theme='dark'] {
+  --ui-loading-surface: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --ui-loading-sheen: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  --ui-loading-track: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+  --ui-loading-text-base: color-mix(in oklab, var(--ui-content-muted) 86%, var(--color-base-200));
+  --ui-loading-text-highlight: var(--color-base-content);
+}
+
+/* Mirrors daisyUI's `prefersdark` selector for roots without an explicit theme. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --ui-loading-surface: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+    --ui-loading-sheen: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+    --ui-loading-track: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+    --ui-loading-text-base: color-mix(in oklab, var(--ui-content-muted) 86%, var(--color-base-200));
+    --ui-loading-text-highlight: var(--color-base-content);
+  }
+}
+
+@keyframes ui-skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@layer utilities {
+  /* Low specificity keeps absolute positioning on image and video covers. */
+  :where(.skeleton:not(.skeleton-text)) {
+    position: relative;
+    overflow: clip;
+    background: var(--ui-loading-surface);
+
+    /* Reset daisyUI's background animation and 15s reduced-motion transition. */
+    animation: none;
+    transition-duration: 0s;
+    will-change: auto;
+
+    /* Clip the 200% gradient to a single moving layer the size of the placeholder. */
+    &:not(.animate-none)::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(
+          var(--ui-loading-angle),
+          transparent 35%,
+          var(--ui-loading-sheen) 50%,
+          transparent 65%
+        )
+        center / 200% 100% no-repeat;
+      animation: ui-skeleton-sweep var(--ui-loading-duration) ease-in-out infinite;
+
+      @media (forced-colors: active) {
+        content: none;
+      }
+    }
+
+    @media (forced-colors: active) {
+      border: 1px solid GrayText;
+    }
+  }
+}

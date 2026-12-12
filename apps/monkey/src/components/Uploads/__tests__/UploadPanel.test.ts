@@ -1,0 +1,602 @@
+// @vitest-environment jsdom
+import type { UploadFeedback } from '@/uploads/presentation'
+import type { ClearableTaskStatus, UploadTask } from '@/uploads/queue'
+import { createModalService, ModalHost, PopupHost } from '@115master/ui'
+import { fireEvent, getByRole } from '@testing-library/dom'
+import { afterEach, expect, it, vi } from 'vitest'
+import { createApp, h, nextTick, ref, shallowRef } from 'vue'
+import { ToastContainer } from '@/components/Toast'
+import UploadPanel from '../UploadPanel'
+import UploadWindow from '../UploadWindow'
+
+let app: ReturnType<typeof createApp> | undefined
+
+afterEach(() => {
+  app?.unmount()
+  document.body.replaceChildren()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'showModal')
+  Reflect.deleteProperty(HTMLDialogElement.prototype, 'close')
+})
+
+function button(root: ParentNode, name: string) {
+  const result = [...root.querySelectorAll('button')].find(item => item.textContent?.trim() === name)
+  expect(result, `按钮：${name}`).toBeDefined()
+  return result!
+}
+
+it('renders the drawer heading and emits close from the header button', () => {
+  const host = document.createElement('div')
+  document.body.append(host)
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  const onClose = vi.fn()
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, () => h(UploadPanel, { tasks: [], onClose }))),
+  })
+  app.mount(host)
+
+  expect(getByRole(host, 'heading', { name: '上传任务' }).closest('header[data-ui-drawer-header]')).not.toBeNull()
+  fireEvent.click(getByRole(host, 'button', { name: '收起上传任务' }))
+  expect(onClose).toHaveBeenCalledTimes(1)
+})
+
+it.each(([
+  ['completed', '已完成'],
+  ['failed', '已失败'],
+  ['cancelled', '已取消'],
+] as const).flatMap(([status, label]) => [true, false].map(desktop => ({ status, label, desktop }))))('confirms $status uploads inside the upload window (desktop=$desktop)', async ({ label, desktop }) => {
+  vi.stubGlobal('matchMedia', () => ({ matches: desktop, addEventListener() {}, removeEventListener() {} }))
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } },
+  })
+  const records = ref<UploadTask[]>([
+    { id: 'completed', batch: 'completed', name: '完成.txt', path: '完成.txt', target: '0', size: 1, directory: false, status: 'completed', completed: 1, speed: 0 },
+    { id: 'failed', batch: 'failed', name: '失败.txt', path: '失败.txt', target: '0', size: 1, directory: false, status: 'failed', completed: 0, speed: 0 },
+    { id: 'cancelled', batch: 'cancelled', name: '取消.txt', path: '取消.txt', target: '0', size: 1, directory: false, status: 'cancelled', completed: 0, speed: 0 },
+    { id: 'uploading', batch: 'uploading', name: '上传中.txt', path: '上传中.txt', target: '0', size: 1, directory: false, status: 'uploading', completed: 0, speed: 0 },
+  ])
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(UploadWindow, { open: true }, { default: () => h(UploadPanel, {
+        tasks: records.value,
+        onClear: (value: ClearableTaskStatus) => records.value = records.value.filter(task => task.status !== value),
+      }) }),
+    })),
+  })
+  app.mount(host)
+  await vi.waitFor(() => expect(document.querySelector('[role="tab"]')).not.toBeNull())
+  button(host, `${label} 1`).click()
+  await nextTick()
+  const tab = button(host, `${label} 1`)
+  const confirmation = () => [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].find(dialog => dialog.querySelector('h2')?.textContent === '清空上传任务记录') ?? null
+  const open = async () => {
+    button(host, '清空记录').click()
+    await vi.waitFor(() => expect(confirmation()).not.toBeNull())
+    return confirmation()!
+  }
+  const dialog = await open()
+  let ancestor: HTMLElement | null = dialog
+  while (ancestor) {
+    expect(getComputedStyle(ancestor).display, '确认框及其祖先必须可见').not.toBe('none')
+    ancestor = ancestor.parentElement
+  }
+  expect(dialog.textContent).toContain(`确定清空所有${label}的上传任务记录吗？`)
+  expect(dialog.textContent).toContain('此操作不会删除网盘中的文件。')
+  expect(tab.textContent?.trim()).toBe(`${label} 1`)
+  button(dialog, '取消').click()
+  await vi.waitFor(() => expect(confirmation()).toBeNull())
+  expect(tab.textContent?.trim()).toBe(`${label} 1`)
+  const dismissed = await open()
+  dismissed.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+  await vi.waitFor(() => expect(confirmation()).toBeNull())
+  expect(tab.textContent?.trim()).toBe(`${label} 1`)
+  button(await open(), '确认清空').click()
+  await vi.waitFor(() => expect(tab.textContent?.trim()).toBe(`${label} 0`))
+  expect(confirmation()).toBeNull()
+  expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain(`暂无${label}`)
+  for (const other of ['已完成', '已失败', '已取消', '进行中'].filter(value => value !== label))
+    expect(button(host, `${other} 1`)).toBeDefined()
+})
+
+it('does not widen a repeated cancel confirmation to all tasks', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const cancel = vi.fn()
+  const tasks: UploadTask[] = [
+    { id: 'folder', batch: 'trip', name: '旅行', path: '旅行', target: '0', root: 'trip-root', size: 0, directory: true, status: 'queued', completed: 0, speed: 0 },
+    { id: 'other-folder', batch: 'other', name: '其他', path: '其他', target: '0', root: 'other-root', size: 0, directory: true, status: 'queued', completed: 0, speed: 0 },
+  ]
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({ render: () => h(PopupHost, () => h(ModalHost, { service }, { default: () => h(UploadPanel, { tasks, onCancel: cancel }) })) })
+  app.mount(host)
+  await nextTick()
+
+  host.querySelector<HTMLButtonElement>('[aria-label="取消 旅行 当前分类的任务"]')!.click()
+  await nextTick()
+  const confirm = button(host, '确认取消')
+  confirm.click()
+  await nextTick()
+  confirm.click()
+
+  expect(cancel).toHaveBeenCalledOnce()
+  expect(cancel).toHaveBeenCalledWith(undefined, undefined, ['folder'])
+})
+
+it('shows the current name for the root in saved upload destinations', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const tasks: UploadTask[] = [
+    { id: 'root', batch: 'root', name: '根.txt', path: '根.txt', target: '0', destination: '根目录', size: 1, directory: false, status: 'queued', completed: 0, speed: 0 },
+    { id: 'child', batch: 'child', name: '子.txt', path: '子.txt', target: '42', destination: '根目录 / 资料', size: 1, directory: false, status: 'queued', completed: 0, speed: 0 },
+  ]
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({ render: () => h(PopupHost, () => h(ModalHost, { service }, { default: () => h(UploadPanel, { tasks }) })) })
+  app.mount(host)
+  await nextTick()
+
+  expect(button(host, '全部文件').title).toBe('全部文件')
+  expect(button(host, '全部文件 / 资料').title).toBe('全部文件 / 资料')
+})
+
+it.each([
+  ['2026-10-11T14:30:00', '14:30'],
+  ['2026-10-10T14:30:00', '昨天 14:30'],
+  ['2026-09-01T14:30:00', '09-01 14:30'],
+  ['2025-09-01T14:30:00', '2025-09-01 14:30'],
+])('shows batch creation time %s like the file list, without inventing times for old records', async (date, expected) => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-10-11T16:00:00'))
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const createdAt = new Date(date).getTime()
+  const tasks: UploadTask[] = ['first', 'second', 'legacy'].map(id => ({
+    id,
+    batch: id === 'legacy' ? id : 'batch',
+    createdAt: id === 'legacy' ? undefined : createdAt,
+    name: `${id}.txt`,
+    path: `${id}.txt`,
+    target: '42',
+    size: 1,
+    directory: false,
+    status: 'completed',
+    completed: 1,
+    speed: 0,
+  }))
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({ render: () => h(PopupHost, () => h(ModalHost, { service }, { default: () => h(UploadPanel, { tasks }) })) })
+  app.mount(host)
+  await nextTick()
+  const times = host.querySelectorAll('time')
+  expect(times).toHaveLength(1)
+  expect(times[0].textContent?.trim()).toBe(expected)
+  expect(times[0].getAttribute('datetime')).toBe(new Date(date).toISOString())
+  expect(times[0].getAttribute('title')).toBe(`创建时间：${date.slice(0, 16).replace('T', ' ')}`)
+})
+
+it('opens failure details and keeps single-task retry and cancel separate', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const retry = vi.fn()
+  const cancel = vi.fn()
+  const task: UploadTask = { id: 'failed', batch: 'failed', name: '记录.txt', path: '记录.txt', target: '0', size: 32, directory: false, status: 'failed', completed: 0, speed: 0, error: '样本上传中断' }
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, () => h(UploadPanel, { tasks: [task], onRetry: retry, onCancel: cancel }))),
+  })
+  app.mount(host)
+  await nextTick()
+
+  expect(host.querySelector('[aria-label="重试失败任务"]')).toBeNull()
+  const row = host.querySelector('article')!
+  const failure = button(row, '失败')
+  failure.click()
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"][aria-label="错误详情"]')?.textContent).toContain('样本上传中断'))
+  expect(retry).not.toHaveBeenCalled()
+  failure.click()
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"][aria-label="错误详情"]')).toBeNull())
+
+  row.querySelector<HTMLButtonElement>('[aria-label="重试 记录.txt"]')!.click()
+  expect(retry).toHaveBeenCalledExactlyOnceWith('failed')
+  row.querySelector<HTMLButtonElement>('[aria-label="更多操作：记录.txt"]')!.click()
+  await vi.waitFor(() => expect(document.querySelector('[role="menuitem"]')?.textContent?.trim()).toBe('取消'))
+  expect(cancel).not.toHaveBeenCalled()
+  document.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click()
+  expect(cancel).toHaveBeenCalledExactlyOnceWith('failed')
+})
+
+function makeCompletedBatch(index: number): UploadTask {
+  return {
+    id: `c-${index}`,
+    batch: `batch-${index}`,
+    name: `文件-${index}.txt`,
+    path: `文件-${index}.txt`,
+    target: '0',
+    size: 1,
+    directory: false,
+    status: 'completed',
+    completed: 1,
+    speed: 0,
+  }
+}
+
+it('paginates by 30 batches, resets on tab switch, clamps on shrinkage, and clears the full category', async () => {
+  Object.defineProperties(HTMLDialogElement.prototype, {
+    showModal: { configurable: true, value(this: HTMLDialogElement) { this.open = true } },
+    close: { configurable: true, value(this: HTMLDialogElement) { this.open = false } },
+  })
+  const initialRecords: UploadTask[] = [
+    ...Array.from({ length: 35 }, (_, i) => makeCompletedBatch(i + 1)),
+    { id: 'f-1', batch: 'failed-1', name: '失败-1.txt', path: '失败-1.txt', target: '0', size: 1, directory: false, status: 'failed', completed: 0, speed: 0, error: '网络错误' },
+  ]
+  const records = ref(initialRecords)
+  const busy = ref(false)
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(UploadPanel, {
+        tasks: records.value,
+        busy: busy.value,
+        onClear: (status: ClearableTaskStatus) => records.value = records.value.filter(task => task.status !== status),
+      }),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  const nav = () => host.querySelector('nav[aria-label="上传任务分页"]')
+  const nextBtn = () => nav()!.querySelector<HTMLButtonElement>('button[aria-label="下一页"]')!
+  expect(nav()).not.toBeNull()
+  expect(nav()!.contains(button(host, '清空记录'))).toBe(false)
+  expect(host.querySelectorAll('article')).toHaveLength(30)
+  expect(host.querySelector('article')?.textContent).toContain('文件-35.txt')
+
+  nextBtn().click()
+  await nextTick()
+  expect(host.querySelectorAll('article')).toHaveLength(5)
+  expect(host.querySelector('article')?.textContent).toContain('文件-5.txt')
+
+  busy.value = true
+  await nextTick()
+  expect(nav()!.querySelector<HTMLButtonElement>('button[aria-label="上一页"]')!.disabled).toBe(true)
+  busy.value = false
+  await nextTick()
+
+  button(host, '已失败 1').click()
+  await nextTick()
+  expect(nav()).toBeNull()
+  expect(host.querySelectorAll('article')).toHaveLength(1)
+
+  button(host, '已完成 35').click()
+  await nextTick()
+  expect(host.querySelectorAll('article')).toHaveLength(30)
+  expect(host.querySelector('article')?.textContent).toContain('文件-35.txt')
+
+  nextBtn().click()
+  await nextTick()
+  expect(host.querySelectorAll('article')).toHaveLength(5)
+  records.value = records.value.filter((task, idx) => task.status !== 'completed' || idx < 10)
+  await nextTick()
+  expect(nav()).toBeNull()
+  expect(host.querySelectorAll('article')).toHaveLength(10)
+
+  records.value = initialRecords
+  await nextTick()
+  nextBtn().click()
+  await nextTick()
+  expect(host.querySelectorAll('article')).toHaveLength(5)
+
+  button(host, '清空记录').click()
+  await vi.waitFor(() => expect(document.querySelector('dialog[open]')).not.toBeNull())
+  button(document.querySelector('dialog[open]')!, '确认清空').click()
+  await vi.waitFor(() => expect(button(host, '已完成 0')).toBeDefined())
+  expect(nav()).toBeNull()
+  expect(host.querySelector('[role="tabpanel"]')?.textContent).toContain('暂无已完成')
+  expect(button(host, '已失败 1')).toBeDefined()
+})
+
+it('resets scroll and closes inline confirmation when changing page', async () => {
+  const tasks: UploadTask[] = Array.from({ length: 32 }, (_, i) => ({
+    id: `f-${i + 1}`,
+    batch: `batch-${i + 1}`,
+    name: `目录-${i + 1}`,
+    path: `目录-${i + 1}`,
+    target: '0',
+    root: `root-${i + 1}`,
+    size: 0,
+    directory: true,
+    status: 'queued',
+    completed: 0,
+    speed: 0,
+  }))
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(UploadPanel, { tasks }),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  host.querySelector<HTMLButtonElement>('[aria-label="取消 目录-32 当前分类的任务"]')!.click()
+  await nextTick()
+  expect(host.querySelector('[role="group"][aria-label="取消确认"]')).not.toBeNull()
+
+  const scrollTarget = host.querySelector<HTMLElement>('[data-app-upload-scroll-container]')!
+  scrollTarget.scrollTop = 200
+  host.querySelector<HTMLButtonElement>('nav[aria-label="上传任务分页"] button[aria-label="下一页"]')!.click()
+  await nextTick()
+  await vi.waitFor(() => expect(host.querySelectorAll('article')).toHaveLength(2))
+  expect(host.querySelector('[role="group"][aria-label="取消确认"]')).toBeNull()
+  expect(host.querySelector('[data-app-upload-panel]')?.getAttribute('data-app-upload-scroll')).toBe('panel')
+  expect(scrollTarget.scrollTop).toBe(0)
+})
+
+it.each([
+  { label: '进行中', status: 'queued' as const },
+  { label: '已完成', status: 'completed' as const },
+  { label: '已失败', status: 'failed' as const },
+  { label: '已取消', status: 'cancelled' as const },
+])('sorts $label batches newest-first, tie-breaks equal timestamps in reverse order, and places legacy records last', async ({ label, status }) => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const tasks: UploadTask[] = [
+    { id: 'tie-1', batch: 'tie-1', createdAt: 2000, name: '同刻-1.txt', path: '同刻-1.txt', target: '0', size: 1, directory: false, status, completed: 0, speed: 0 },
+    { id: 'legacy-1', batch: 'legacy-1', name: '旧记录-1.txt', path: '旧记录-1.txt', target: '0', size: 1, directory: false, status, completed: 0, speed: 0 },
+    { id: 'newest', batch: 'newest', createdAt: 3000, name: '最新.txt', path: '最新.txt', target: '0', size: 1, directory: false, status, completed: 0, speed: 0 },
+    { id: 'older', batch: 'older', createdAt: 1000, name: '较早.txt', path: '较早.txt', target: '0', size: 1, directory: false, status, completed: 0, speed: 0 },
+    { id: 'legacy-2', batch: 'legacy-2', name: '旧记录-2.txt', path: '旧记录-2.txt', target: '0', size: 1, directory: false, status, completed: 0, speed: 0 },
+    { id: 'tie-2', batch: 'tie-2', createdAt: 2000, name: '同刻-2.txt', path: '同刻-2.txt', target: '0', size: 1, directory: false, status, completed: 0, speed: 0 },
+  ]
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(ToastContainer, () => h(UploadPanel, { tasks })),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+  button(host, `${label} 6`).click()
+  await nextTick()
+
+  const order = [...host.querySelectorAll('article')].map(article => article.getAttribute('aria-label'))
+  expect(order).toEqual([
+    '上传批次 最新.txt',
+    '上传批次 同刻-2.txt',
+    '上传批次 同刻-1.txt',
+    '上传批次 较早.txt',
+    '上传批次 旧记录-2.txt',
+    '上传批次 旧记录-1.txt',
+  ])
+})
+
+it('shows success and error feedback in Toasts without inline text, and keeps 重新检查 clickable when checkable', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const feedback = shallowRef<UploadFeedback | null>(null)
+  const checkable = ref(true)
+  const check = vi.fn()
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(ToastContainer, () => h(UploadPanel, {
+        tasks: [],
+        busy: true,
+        checkable: checkable.value,
+        feedback: feedback.value,
+        onCheck: check,
+      })),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  feedback.value = { id: 1, type: 'error', message: '另一页面正在管理上传' }
+  await nextTick()
+  expect(host.querySelectorAll('.ui-z-toast .alert-error')).toHaveLength(1)
+  expect(host.querySelector('.ui-z-toast .alert-error')?.textContent).toContain('另一页面正在管理上传')
+  expect(host.querySelector('[data-app-upload-panel]')?.textContent).not.toContain('另一页面正在管理上传')
+  expect(host.querySelector('[data-app-upload-panel] p[role="alert"]')).toBeNull()
+
+  const recheck = button(host, '重新检查')
+  expect(recheck.disabled).toBe(false)
+  recheck.click()
+  expect(check).toHaveBeenCalledOnce()
+
+  checkable.value = false
+  await nextTick()
+  expect([...host.querySelectorAll('button')].find(item => item.textContent?.trim() === '重新检查')).toBeUndefined()
+
+  feedback.value = { id: 2, type: 'success', message: '已创建新的上传任务，目标目录保持不变。' }
+  await nextTick()
+  expect(host.querySelectorAll('.ui-z-toast .alert-success')).toHaveLength(1)
+  expect(host.querySelector('.ui-z-toast .alert-success')?.textContent).toContain('已创建新的上传任务，目标目录保持不变。')
+  expect(host.querySelector('[data-app-upload-panel]')?.textContent).not.toContain('已创建新的上传任务，目标目录保持不变。')
+  expect(host.querySelector('[data-app-upload-panel] p[role="status"]')).toBeNull()
+})
+
+it.each([
+  { status: 'uploading', label: '上传中', tone: 'primary', tag: 'SPAN' },
+  { status: 'completed', instant: true, label: '已完成', tone: 'success', tag: 'SPAN' },
+  { status: 'completed', label: '已完成', tone: 'success', tag: 'SPAN' },
+  { status: 'needs-permission', label: '等待授权', tone: 'warning', tag: 'SPAN' },
+  { status: 'failed', label: '失败', tone: 'error', tag: 'BUTTON' },
+  { status: 'paused', label: '已暂停', tone: 'neutral', tag: 'SPAN' },
+  { status: 'cancelled', label: '已取消', tone: 'neutral', tag: 'SPAN' },
+] as const)('renders $status (instant: $instant) as $label with a $tone status badge', async ({ status, instant, label, tone, tag }) => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const task: UploadTask = {
+    id: status,
+    batch: status,
+    name: `${status}.txt`,
+    path: `${status}.txt`,
+    target: '0',
+    size: 16,
+    directory: false,
+    status,
+    instant,
+    completed: status === 'completed' ? 16 : 0,
+    speed: 0,
+  }
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(ToastContainer, () => h(UploadPanel, { tasks: [task] })),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  const badge = host.querySelector<HTMLElement>('article [data-task-status-tone]')
+  expect(badge?.textContent?.trim()).toBe(label)
+  expect(badge?.dataset.taskStatusTone).toBe(tone)
+  expect(badge?.tagName).toBe(tag)
+})
+
+it('preserves zebra striping and isolates long upload destinations from the status footer', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const tasks: UploadTask[] = [
+    { id: 't1', batch: 'b1', createdAt: 3000, name: '一.txt', path: '一.txt', target: '42', destination: '根目录 / 2026年度超长项目归档文件夹 / 设计评审终版', size: 10, directory: false, status: 'completed', completed: 10, speed: 0 },
+    { id: 't2', batch: 'b2', createdAt: 2000, name: '二.txt', path: '二.txt', target: '0', size: 20, directory: false, status: 'completed', completed: 20, speed: 0 },
+    { id: 't3', batch: 'b3', name: '旧记录.txt', path: '旧记录.txt', target: '0', size: 30, directory: false, status: 'completed', completed: 30, speed: 0 },
+  ]
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(ToastContainer, () => h(UploadPanel, { tasks })),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  const rows = [...host.querySelectorAll('article')]
+  expect(rows.map(row => row.getAttribute('data-view-type'))).toEqual(['list', 'list', 'list'])
+  expect(rows.map(row => row.getAttribute('data-stripe'))).toEqual(['odd', 'even', 'odd'])
+
+  const dest = rows[0].querySelector('[data-task-item-destination]')
+  const state = rows[0].querySelector('[data-task-item-state]')
+  expect(dest).not.toBeNull()
+  expect(state).not.toBeNull()
+  expect(state?.contains(dest)).toBe(false)
+  expect(dest?.textContent).toBe('全部文件 / … / 设计评审终版')
+  expect(dest?.querySelector('button')?.getAttribute('title')).toBe('全部文件 / 2026年度超长项目归档文件夹 / 设计评审终版')
+  expect(rows[2].querySelector('time')).toBeNull()
+})
+
+it('renders batch status badges, telemetry, and expanded sub-file rows consistently', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const tasks: UploadTask[] = [
+    { id: 'u1', batch: 'album', createdAt: 2000, name: 'a.jpg', path: '相册/a.jpg', target: '0', size: 200, directory: false, status: 'uploading', completed: 100, speed: 1024 },
+    { id: 'u2', batch: 'album', createdAt: 2000, name: 'b.jpg', path: '相册/b.jpg', target: '0', size: 200, directory: false, status: 'completed', completed: 200, speed: 0 },
+  ]
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(ToastContainer, () => h(UploadPanel, { tasks })),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  const row = host.querySelector('article')!
+  const badge = row.querySelector<HTMLElement>('[data-task-status-tone]')!
+  expect(badge.textContent?.trim()).toBe('上传中')
+  expect(badge.dataset.taskStatusTone).toBe('primary')
+
+  const progress = row.querySelector<HTMLProgressElement>('progress[aria-label="相册 上传进度"]')!
+  expect(progress.classList.contains('progress-primary')).toBe(true)
+  expect(progress.value).toBe(50)
+  expect(row.textContent).toContain('50%')
+  expect(row.textContent).toContain('已完成 0/1')
+  expect(row.textContent).toContain('1 KB/s')
+
+  row.querySelector<HTMLButtonElement>('button[aria-label="展开 相册"]')!.click()
+  await nextTick()
+  const subItems = row.querySelectorAll('ul[aria-label="上传文件列表"] > li')
+  expect(subItems).toHaveLength(1)
+  expect(subItems[0].querySelector('[data-task-status-tone="primary"]')?.textContent?.trim()).toBe('上传中')
+  expect(subItems[0].textContent).toContain('50%')
+  expect(subItems[0].textContent).toContain('0.1 KB / 0.2 KB')
+})
+
+it('uses neutral progress tone for paused uploads and primary progress tone for active uploads', async () => {
+  const host = document.createElement('div')
+  document.body.appendChild(host)
+  const tasks: UploadTask[] = [
+    { id: 'active-1', batch: 'active-1', createdAt: 2000, name: '进行中.bin', path: '进行中.bin', target: '0', size: 1000, directory: false, status: 'uploading', completed: 500, speed: 2048 },
+    { id: 'paused-1', batch: 'paused-1', createdAt: 1000, name: '已暂停.bin', path: '已暂停.bin', target: '0', size: 1000, directory: false, status: 'paused', completed: 400, speed: 0 },
+  ]
+  const service = createModalService({
+    messages: { confirm: '确认', cancel: '取消', inputLabel: '输入', requiredError: '必填' },
+    onError: (error) => { throw error },
+  })
+  app = createApp({
+    render: () => h(PopupHost, () => h(ModalHost, { service }, {
+      default: () => h(ToastContainer, () => h(UploadPanel, { tasks })),
+    })),
+  })
+  app.mount(host)
+  await nextTick()
+
+  const activeBar = host.querySelector<HTMLProgressElement>('progress[aria-label="上传中 进行中.bin"]')!
+  expect(activeBar.classList.contains('progress-primary')).toBe(true)
+  expect(host.textContent).toContain('50%')
+  expect(host.textContent).toContain('0.49 KB / 0.98 KB')
+  expect(host.textContent).toContain('2 KB/s')
+
+  const pausedBar = host.querySelector<HTMLProgressElement>('progress[aria-label="已暂停 已暂停.bin"]')!
+  expect(pausedBar.classList.contains('progress-primary')).toBe(false)
+  expect(pausedBar.classList.contains('text-base-content/35')).toBe(true)
+  expect(host.textContent).toContain('40%')
+  expect(host.textContent).toContain('0.39 KB / 0.98 KB')
+})

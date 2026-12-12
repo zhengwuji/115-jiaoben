@@ -1,0 +1,547 @@
+import type { Ref, ShallowRef } from 'vue'
+import type { VideoCoverLease } from './memory'
+import { Core } from '@115master/drive115'
+import { image as imageUtil } from '@115master/utils'
+import { useDebounceFn, useElementVisibility, useEventListener, useThrottleFn } from '@vueuse/core'
+import { computed, onUnmounted, reactive, shallowRef, watch } from 'vue'
+import { hlsSourceRequests } from '@/pages/video/data/videoSourceRequests'
+import { videoCoverCache } from '@/utils/cache'
+import { M3U8ClipperNew } from '@/utils/clipper/m3u8Clipper'
+import { drive115 } from '@/utils/drive115Instance'
+import { Scheduler, SchedulerError, TaskStatus } from '@/utils/scheduler'
+import { createVideoCoverResource, getCoverCacheGeneration, getRecentVideoCover } from './memory'
+
+/** 最大宽度 */
+const MAX_WIDTH = 1280
+
+/** 最大高度 */
+const MAX_HEIGHT = 1280
+
+/** 播放源检查不与分片下载、解码共用并发名额。 */
+const videoSourceScheduler = new Scheduler<string>({ maxConcurrent: 3 })
+const COVER_TIMEOUT_MS = 10_000
+const SCROLL_RETURN_GRACE_MS = 500
+let nextRunId = 0
+
+/** 视频封面调度器 */
+const videoCoverScheduler = new Scheduler<VideoCoverRaw[]>({
+  maxConcurrent: 3,
+})
+
+/** 视频封面基础数据 */
+interface VideoCoverBase {
+  /** 宽度 */
+  width: number
+  /** 高度 */
+  height: number
+  /** 帧实际时间（秒） */
+  frameTime: number
+  /** 跳转时间（秒） */
+  seekTime: number
+}
+
+/**
+ * 视频封面原始数据
+ */
+export type VideoCoverRaw = VideoCoverBase & {
+  /** 图片 blob */
+  blob: Blob
+}
+
+/**
+ * 视频封面数据
+ */
+export type VideoCover = VideoCoverBase & {
+  /** 图片 blob URL */
+  img: string
+  displayed: boolean
+  markDisplayed: () => void
+}
+
+/**
+ * 视频封面选项
+ */
+export interface VideoCoverOptions {
+  /** sha1 */
+  sha1: string
+  /** 文件提取码 */
+  pickCode: string
+  /** 数量 */
+  coverNum: number
+  /** 持续时间 */
+  duration: number
+}
+
+/**
+ * 智能加载配置
+ */
+export interface SmartLoadConfig {
+  /** 元素可见性检测的根元素 */
+  elementRef: Ref<HTMLElement | undefined>
+  /** 额外的可见性条件（如父容器可见性） */
+  additionalVisible?: Ref<boolean>
+  /** 滚动容器（用于优化可见性检测和滚动防抖） */
+  scrollTarget?: Ref<HTMLElement | undefined> | HTMLElement
+  /** 可见性检测的阈值 */
+  threshold?: number
+  /** 根边距 */
+  rootMargin?: string
+  reuseWhileScrolling?: boolean
+}
+
+function getCoverRequest(options: VideoCoverOptions) {
+  const { sha1, pickCode, coverNum, duration } = options
+  const times = calculateVideoCoverTimes(duration, coverNum)
+  return {
+    sha1,
+    pickCode,
+    times,
+    resourceKey: JSON.stringify([sha1 || null, sha1 ? null : pickCode, times]),
+    requestKey: JSON.stringify([sha1, pickCode, times]),
+  }
+}
+
+type CoverRequest = ReturnType<typeof getCoverRequest>
+
+/**
+ * 获取缓存键
+ */
+const getCacheKey = (sha1: string, time: number): string => `${sha1}_${time}`
+
+/**
+ * 计算视频封面时间点
+ * @param duration 视频时长
+ * @param coverNum 封面数量
+ * @returns 视频封面时间点数组
+ */
+function calculateVideoCoverTimes(duration: number, coverNum: number): number[] {
+  /** 偏移量 */
+  const offset = duration / 5
+  /** 获取最小时间 */
+  const minTime = offset
+  /** 获取最大时间 */
+  const maxTime = duration - offset
+  /** 范围 */
+  const range = maxTime - minTime
+
+  // 计算时间
+  return Array.from({ length: coverNum }, (_, i) =>
+    Math.floor(minTime + (range / coverNum) * i))
+}
+
+/**
+ * 生成单个视频封面原始数据
+ */
+async function generateVideoCoverRaw(clipper: M3U8ClipperNew, time: number, signal: AbortSignal): Promise<VideoCoverRaw> {
+  const result = await clipper.seek(time, true, 1, undefined, signal)
+  if (!result)
+    throw new Error('未能提取视频封面')
+
+  let bitmap: ImageBitmap | undefined
+  try {
+    signal.throwIfAborted()
+    const resize = imageUtil.resize(
+      result.videoFrame.displayWidth,
+      result.videoFrame.displayHeight,
+      MAX_WIDTH,
+      MAX_HEIGHT,
+    )
+    const canvas = new OffscreenCanvas(resize.width, resize.height)
+    const ctx = canvas.getContext('2d')
+    if (!ctx)
+      throw new Error('无法绘制视频封面')
+
+    bitmap = await createImageBitmap(result.videoFrame, {
+      resizeQuality: 'pixelated',
+      resizeWidth: resize.width,
+      resizeHeight: resize.height,
+    })
+    signal.throwIfAborted()
+    ctx.drawImage(bitmap, 0, 0, resize.width, resize.height)
+    const blob = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 })
+    signal.throwIfAborted()
+    return { blob, width: resize.width, height: resize.height, frameTime: result.frameTime, seekTime: time }
+  }
+  finally {
+    bitmap?.close()
+    result.videoFrame.close()
+  }
+}
+
+/**
+ * 从缓存获取视频封面
+ */
+async function getVideoCoversFromCache(sha1: string, times: number[]): Promise<VideoCoverRaw[]> {
+  if (!sha1)
+    return []
+  const raw: VideoCoverRaw[] = []
+  for (const time of times) {
+    const cache = await videoCoverCache.get(getCacheKey(sha1, time))
+    if (!cache)
+      return []
+    raw.push(cache.value)
+  }
+  return raw
+}
+
+/** 超时会中止底层请求，计时覆盖响应体读取；排队时间不计入。 */
+async function withCoverTimeout<T>(execute: (signal: AbortSignal) => Promise<T>, signal: AbortSignal): Promise<T> {
+  signal.throwIfAborted()
+  const controller = new AbortController()
+  const abort = () => controller.abort(signal.reason)
+  signal.addEventListener('abort', abort, { once: true })
+  const timer = setTimeout(() => controller.abort(new Error('封面加载超时，请重试')), COVER_TIMEOUT_MS)
+  try {
+    const result = await execute(controller.signal)
+    controller.signal.throwIfAborted()
+    return result
+  }
+  catch (error) {
+    // FetchRequest 可能包装 AbortError，保留本次取消或超时的真实原因。
+    throw controller.signal.aborted ? controller.signal.reason : error
+  }
+  finally {
+    clearTimeout(timer)
+    signal.removeEventListener('abort', abort)
+  }
+}
+
+export const VIDEO_COVER_NOT_TRANSCODED_MESSAGE = '未转码，无法获取封面'
+
+class VideoCoverNotTranscodedError extends Error {}
+
+export function isVideoCoverNotTranscodedError(error: unknown): boolean {
+  if (typeof error === 'string')
+    return error === VIDEO_COVER_NOT_TRANSCODED_MESSAGE
+  if (error instanceof Error)
+    return error.message === VIDEO_COVER_NOT_TRANSCODED_MESSAGE
+  return false
+}
+
+async function confirmNotTranscoded(pickCode: string, signal: AbortSignal): Promise<boolean> {
+  signal.throwIfAborted()
+  const info = await drive115.video.getFilesVideo({ pickcode: pickCode, share_id: '', local: '0' }, signal)
+    .catch(() => undefined)
+  return Boolean(
+    info?.state && info.file_status === 0
+    && !info.definition_list && !info.video_url && !info.video_url_demo,
+  )
+}
+
+async function getCoverSource(pickCode: string, signal: AbortSignal): Promise<string> {
+  let fallbackError: unknown
+  const sources = await hlsSourceRequests.get(pickCode, 'preview', signal).catch((error: unknown) => {
+    if (error instanceof Core.Drive115Error && error.statusCode === 403 && error.code === Core.Drive115ErrorCode.NetworkError) {
+      fallbackError = error
+      return undefined
+    }
+    throw error
+  })
+  const source = sources && [...sources].sort((a, b) => a.quality - b.quality)[0]
+  if (source)
+    return source.url
+  if (await confirmNotTranscoded(pickCode, signal))
+    throw new VideoCoverNotTranscodedError(VIDEO_COVER_NOT_TRANSCODED_MESSAGE)
+  throw fallbackError ?? new Error('未获取到可用的视频播放源')
+}
+
+async function getVideoCover(url: string, times: number[], signal: AbortSignal): Promise<VideoCoverRaw[]> {
+  const clipper = new M3U8ClipperNew({ url })
+  const abort = () => clipper.destroy()
+  signal.throwIfAborted()
+  signal.addEventListener('abort', abort, { once: true })
+  try {
+    await withCoverTimeout(requestSignal => clipper.open(requestSignal), signal)
+    /** 分片读取也可能挂起，不能仅依赖解码器读取完成后的超时检查。 */
+    const raw = await withCoverTimeout(async (requestSignal) => {
+      let failure: { error: unknown } | undefined
+      const results = await Promise.allSettled(times.map(time =>
+        generateVideoCoverRaw(clipper, time, requestSignal).catch((error) => {
+          if (!failure) {
+            failure = { error }
+            clipper.destroy()
+          }
+          throw error
+        }),
+      ))
+      if (failure)
+        throw failure.error
+      return results.map((result) => {
+        if (result.status === 'rejected')
+          throw result.reason
+        return result.value
+      })
+    }, signal)
+    signal.throwIfAborted()
+    return raw
+  }
+  finally {
+    signal.removeEventListener('abort', abort)
+    clipper.destroy()
+  }
+}
+
+interface CoverJob {
+  id: string
+  controller: AbortController
+  loading: ShallowRef<boolean>
+  promise: Promise<ReturnType<typeof createVideoCoverResource>>
+  users: number
+  keepInMemory: boolean
+  cancelTimer?: ReturnType<typeof setTimeout>
+  resume?: () => void
+}
+
+const coverJobs = new Map<string, CoverJob>()
+
+function cancelCoverJob(key: string, job: CoverJob) {
+  coverJobs.delete(key)
+  job.controller.abort()
+  job.resume?.()
+  if (videoSourceScheduler.get(job.id)?.status === TaskStatus.Pending)
+    videoSourceScheduler.cancel(job.id)
+  if (videoCoverScheduler.get(job.id)?.status === TaskStatus.Pending)
+    videoCoverScheduler.cancel(job.id)
+}
+
+function releaseCoverJob(key: string, job: CoverJob, allowGrace: boolean) {
+  job.users--
+  if (job.users || coverJobs.get(key) !== job)
+    return
+
+  if (allowGrace && job.loading.value) {
+    job.cancelTimer = setTimeout(() => cancelCoverJob(key, job), SCROLL_RETURN_GRACE_MS)
+    return
+  }
+  cancelCoverJob(key, job)
+}
+
+async function runCoverJob(key: string, job: CoverJob, request: CoverRequest, generation: number, refresh: boolean) {
+  const { id, controller: { signal } } = job
+  const { pickCode, sha1, times, resourceKey } = request
+  try {
+    signal.throwIfAborted()
+    const url = await videoSourceScheduler.add(async () => {
+      signal.throwIfAborted()
+      job.loading.value = true
+      return withCoverTimeout(requestSignal => getCoverSource(pickCode, requestSignal), signal)
+    }, { id, immediate: true, action: 'push' })
+
+    signal.throwIfAborted()
+    job.loading.value = false
+    if (!job.users) {
+      await new Promise<void>((resolve) => {
+        job.resume = resolve
+      })
+      job.resume = undefined
+      signal.throwIfAborted()
+    }
+    const raw = await videoCoverScheduler.add(() => {
+      signal.throwIfAborted()
+      job.loading.value = true
+      return getVideoCover(url, times, signal)
+    }, { id, immediate: true, action: 'push' })
+    signal.throwIfAborted()
+
+    const currentCache = generation === getCoverCacheGeneration()
+    if (currentCache && sha1) {
+      void Promise.allSettled(raw.map(cover =>
+        videoCoverCache.set(getCacheKey(sha1, cover.seekTime), cover),
+      ))
+    }
+    const memoryKey = currentCache && job.keepInMemory ? resourceKey : undefined
+    if (memoryKey && !refresh) {
+      const recent = getRecentVideoCover(memoryKey)
+      if (recent)
+        return recent
+    }
+    return createVideoCoverResource(raw, memoryKey)
+  }
+  finally {
+    clearTimeout(job.cancelTimer)
+    videoSourceScheduler.remove(id)
+    videoCoverScheduler.remove(id)
+    if (coverJobs.get(key) === job)
+      coverJobs.delete(key)
+  }
+}
+
+function normalizeError(error: unknown): Error | string {
+  if (error instanceof VideoCoverNotTranscodedError)
+    return error.message
+  return error instanceof Error ? error : String(error)
+}
+
+/**
+ * 智能视频封面 Hook
+ * @description 带滚动加载
+ */
+export function useSmartVideoCover(options: Ref<VideoCoverOptions>, config: SmartLoadConfig) {
+  const { reuseWhileScrolling = false } = config
+  const lease = shallowRef<VideoCoverLease>()
+  const activeJob = shallowRef<CoverJob>()
+  const error = shallowRef<Error | string>()
+  const videoCover = reactive({
+    isReady: computed(() => !!lease.value),
+    isLoading: computed(() => activeJob.value?.loading.value ?? false),
+    error,
+    state: computed(() => lease.value?.covers ?? []),
+  })
+
+  interface CoverLoad {
+    cacheOnly: boolean
+    promise: Promise<void>
+    releaseJob?: (allowGrace: boolean) => void
+  }
+  let activeLoad: CoverLoad | undefined
+  let disposed = false
+  const request = computed(() => getCoverRequest(options.value))
+  const visibility = useElementVisibility(config.elementRef, {
+    threshold: config.threshold ?? 0,
+    rootMargin: config.rootMargin ?? '0%',
+    scrollTarget: config.scrollTarget,
+  })
+  const visible = computed(() => visibility.value && (config.additionalVisible?.value ?? true))
+
+  function restoreCover() {
+    if (reuseWhileScrolling)
+      lease.value = getRecentVideoCover(request.value.resourceKey)?.acquire()
+  }
+
+  function cancelLoad(allowGrace = false) {
+    const load = activeLoad
+    activeLoad = undefined
+    activeJob.value = undefined
+    load?.releaseJob?.(allowGrace && reuseWhileScrolling)
+  }
+
+  async function getData(cacheOnly = false, refresh = false): Promise<void> {
+    if (disposed || lease.value || error.value)
+      return
+    if (activeLoad) {
+      if (!cacheOnly)
+        activeLoad.cacheOnly = false
+      await activeLoad.promise
+      return
+    }
+
+    if (!refresh) {
+      restoreCover()
+      if (lease.value)
+        return
+    }
+
+    const currentRequest = request.value
+    const generation = getCoverCacheGeneration()
+    const { sha1, times, resourceKey, requestKey } = currentRequest
+    const key = `${generation}:${requestKey}`
+    const load: CoverLoad = { cacheOnly, promise: Promise.resolve() }
+    activeLoad = load
+
+    load.promise = (async () => {
+      try {
+        let job = coverJobs.get(key)
+        if (!job && !refresh) {
+          const raw = await getVideoCoversFromCache(sha1, times)
+          if (activeLoad !== load)
+            return
+          job = coverJobs.get(key)
+          if (!job) {
+            const memoryKey = reuseWhileScrolling && generation === getCoverCacheGeneration() ? resourceKey : undefined
+            const recent = memoryKey ? getRecentVideoCover(memoryKey) : undefined
+            if (recent || raw.length) {
+              lease.value = (recent ?? createVideoCoverResource(raw, memoryKey)).acquire()
+              return
+            }
+          }
+        }
+
+        if (!job) {
+          if (load.cacheOnly)
+            return
+          const newJob: CoverJob = {
+            id: `cover_${++nextRunId}`,
+            controller: new AbortController(),
+            loading: shallowRef(false),
+            users: 0,
+            keepInMemory: reuseWhileScrolling,
+            promise: Promise.resolve().then(() => runCoverJob(key, newJob, currentRequest, generation, refresh)),
+          }
+          coverJobs.set(key, newJob)
+          job = newJob
+        }
+
+        const sharedJob = job
+        clearTimeout(sharedJob.cancelTimer)
+        sharedJob.users++
+        sharedJob.keepInMemory ||= reuseWhileScrolling
+        sharedJob.resume?.()
+        activeJob.value = sharedJob
+        load.releaseJob = allowGrace => releaseCoverJob(key, sharedJob, allowGrace)
+
+        const resource = await sharedJob.promise
+        if (activeLoad === load)
+          lease.value = resource.acquire()
+      }
+      catch (cause) {
+        if (activeLoad === load && !(cause instanceof SchedulerError.TaskCancelled))
+          error.value = normalizeError(cause)
+      }
+      finally {
+        if (activeLoad === load)
+          cancelLoad()
+      }
+    })()
+    return load.promise
+  }
+
+  function reset(allowGrace = false) {
+    cancelLoad(allowGrace)
+    lease.value?.release()
+    lease.value = undefined
+    error.value = undefined
+  }
+  const retry = () => {
+    hlsSourceRequests.invalidate(request.value.pickCode)
+    reset()
+    return getData(false, true)
+  }
+
+  restoreCover()
+  let scrolling = false
+  if (config.scrollTarget) {
+    const interval = 1000 / 60
+    const stop = () => {
+      if (!scrolling)
+        return
+      scrolling = false
+      if (visible.value)
+        void getData()
+    }
+    const onIdle = useDebounceFn(stop, interval + 100)
+    const onScroll = useThrottleFn(() => {
+      scrolling = true
+      void onIdle()
+    }, interval, true, false)
+    useEventListener(config.scrollTarget, 'scroll', onScroll, { passive: true })
+    useEventListener(config.scrollTarget, 'scrollend', stop, { passive: true })
+  }
+  watch(visible, (value) => {
+    if (value)
+      void getData(scrolling)
+    else
+      cancelLoad(true)
+  })
+  watch(() => request.value.requestKey, () => {
+    reset()
+    restoreCover()
+    if (visible.value)
+      void getData(scrolling)
+  })
+  onUnmounted(() => {
+    disposed = true
+    reset(true)
+  })
+
+  return { videoCover, retry }
+}

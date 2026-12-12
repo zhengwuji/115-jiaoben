@@ -1,0 +1,61 @@
+@layer components {
+  [data-ui-modal-obscured] {
+    visibility: hidden;
+  }
+
+  .ui-modal {
+    --ui-modal-duration: 180ms;
+
+    position: fixed;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 1rem;
+    overflow: hidden;
+    border: 0;
+    background: transparent;
+    opacity: 0;
+    transition: opacity var(--ui-modal-duration) var(--ui-ease-enter);
+  }
+
+  .ui-modal:not([open]) {
+    display: none;
+  }
+
+  .ui-modal[data-ui-modal-state='open'] {
+    opacity: 1;
+  }
+
+  :is(.ui-modal[data-ui-modal-state='closing'], .ui-modal[data-ui-modal-state='suspending']) {
+    pointer-events: none;
+    transition-timing-function: var(--ui-ease-exit);
+  }
+
+  .ui-modal::backdrop {
+    /* Chromium 125 无法将 Tailwind 为 color-mix 生成的嵌套 @supports 应用于 ::backdrop。 */
+    background: var(--color-neutral);
+    opacity: 0;
+    transition: opacity var(--ui-modal-duration) var(--ui-ease-enter);
+  }
+
+  .ui-modal[data-ui-modal-backdrop='true'][data-ui-modal-state='open']::backdrop {
+    opacity: 0.42;
+  }
+
+  .ui-modal[data-ui-modal-backdrop='false']::backdrop {
+    background: transparent;
+    opacity: 0;
+    transition: none;
+  }
+
+  @variant motion-reduce {
+    .ui-modal {
+      --ui-modal-duration: 0ms;
+    }
+  }
+}

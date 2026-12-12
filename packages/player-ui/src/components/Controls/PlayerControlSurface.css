@@ -1,0 +1,123 @@
+.x-player-toolbar,
+.x-player-pip-control-bar,
+.x-player-expandable-control {
+  --x-player-control-button-size: 2.5rem;
+  --x-player-toolbar-padding: var(--spacing);
+  --x-player-control-surface-size: calc(
+    var(--x-player-pip-control-size, var(--x-player-control-button-size)) + 2 *
+      (var(--border) + var(--x-player-toolbar-padding))
+  );
+}
+
+@utility x-player-toolbar {
+  --x-player-control-icon-size: 1.5rem;
+
+  @apply shrink-0 p-(--x-player-toolbar-padding);
+}
+
+.x-player-control-surface-sm {
+  --x-player-control-button-size: 2rem;
+  --x-player-control-icon-size: 1.375rem;
+}
+
+@utility x-player-toolbar-button {
+  min-width: var(--x-player-pip-control-size, var(--x-player-control-button-size));
+  min-height: var(--x-player-pip-control-size, var(--x-player-control-button-size));
+  color: inherit;
+  transition:
+    background-color 150ms var(--ui-ease-standard),
+    color 150ms var(--ui-ease-standard),
+    opacity 150ms var(--ui-ease-standard);
+
+  &:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: -2px;
+  }
+
+  &:disabled {
+    color: color-mix(in oklab, currentcolor 42%, transparent);
+  }
+
+  @variant motion-reduce {
+    transition: none;
+  }
+}
+
+@utility x-player-toolbar-icon {
+  @apply size-(--x-player-control-icon-size);
+}
+
+@utility x-player-toolbar-badge {
+  color: inherit;
+  background-color: color-mix(in oklab, currentcolor 16%, var(--ui-surface-bg));
+}
+
+.x-player-pip-control-bar {
+  --x-player-pip-control-size: 2rem;
+  --x-player-pip-progress-size: 0.375rem;
+
+  &[data-compact='true'] {
+    --x-player-pip-control-size: 1.75rem;
+    --x-player-pip-progress-size: 0.25rem;
+  }
+
+  & .x-player-control-surface-sm {
+    min-height: var(--x-player-control-surface-size);
+  }
+
+  & .x-player-toolbar-button {
+    width: var(--x-player-pip-control-size);
+    height: var(--x-player-pip-control-size);
+  }
+}
+
+@utility x-player-settings-reset {
+  @apply h-8 rounded-lg border-0 focus-visible:-outline-offset-2;
+
+  color: var(--color-base-content);
+  background-color: var(--x-player-reset-bg);
+
+  &:not(:disabled) {
+    @variant hover {
+      background-color: var(--x-player-reset-hover);
+    }
+
+    &:active {
+      background-color: var(--x-player-reset-pressed);
+    }
+  }
+
+  &:disabled {
+    color: color-mix(in oklab, var(--color-base-content) 45%, var(--color-base-300));
+    background-color: color-mix(in oklab, var(--color-base-content) 6%, var(--color-base-300));
+  }
+}
+
+.x-player-playback-rate-range {
+  --range-fill: 0;
+  --range-thumb: var(--x-player-range-thumb);
+  --range-bg: color-mix(in oklab, var(--color-base-content) 20%, transparent);
+}
+
+.x-player-volume-range {
+  --range-fill: 1;
+  --range-thumb: currentcolor;
+  --range-bg: color-mix(in oklab, currentcolor 20%, transparent);
+
+  color: inherit;
+}
+
+.x-player-volume-resume {
+  color: var(--x-player-warning-fg);
+  background-color: color-mix(in oklab, var(--color-warning) var(--x-player-warning-fill), transparent);
+
+  &:not(:disabled) {
+    @variant hover {
+      background-color: color-mix(in oklab, var(--color-warning) calc(var(--x-player-warning-fill) + 6%), transparent);
+    }
+
+    &:active {
+      background-color: color-mix(in oklab, var(--color-warning) calc(var(--x-player-warning-fill) + 12%), transparent);
+    }
+  }
+}

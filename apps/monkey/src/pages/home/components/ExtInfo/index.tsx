@@ -1,0 +1,220 @@
+import { Empty, errorFeedback, Image, StatusFeedback } from '@115master/ui'
+import { format } from '@115master/utils'
+import { useAsyncState, useElementVisibility } from '@vueuse/core'
+import { computed, defineComponent, onScopeDispose, ref, watch } from 'vue'
+import { createGMImageLoader } from '@/utils/imageLoader'
+import { Jav, JavBus, JavDB } from '@/utils/jav'
+
+export default defineComponent({
+  name: 'ExtInfo',
+
+  props: {
+    avNumber: {
+      type: String,
+      required: true,
+    },
+  },
+
+  setup(props) {
+    const javDB = new JavDB()
+    const javBus = new JavBus()
+
+    const extInfoRef = ref<HTMLElement>()
+    const extInfoRefVisible = useElementVisibility(extInfoRef, {
+      once: true,
+    })
+
+    let disposed = false
+    onScopeDispose(() => disposed = true)
+
+    const extInfo = useAsyncState(
+      async () => {
+        const javs = [javDB, javBus]
+        for (const jav of javs) {
+          const info = await jav.getInfoByCache(props.avNumber)
+          if (disposed || info)
+            return info
+        }
+
+        for (const [index, jav] of javs.entries()) {
+          try {
+            const info = await jav.getInfo(props.avNumber)
+            if (disposed || info)
+              return info
+          }
+          catch (error) {
+            if (disposed)
+              return null
+            if (index === javs.length - 1 && !(error instanceof Jav.NotFound))
+              throw error
+          }
+        }
+        return null
+      },
+      null,
+      {
+        immediate: false,
+      },
+    )
+
+    const coverLoader = computed(() => {
+      const referer = extInfo.state.value?.cover?.referer
+      if (!referer)
+        return undefined
+      return createGMImageLoader({ referer })
+    })
+
+    watch(extInfoRefVisible, (visible) => {
+      if (visible) {
+        extInfo.execute(0)
+      }
+    })
+
+    function renderContent() {
+      if (extInfo.error.value) {
+        return (
+          <div class="flex flex-1 items-center justify-center">
+            <StatusFeedback status="error" layout="compact" padded={false} {...errorFeedback(extInfo.error.value)} />
+          </div>
+        )
+      }
+
+      if (extInfo.isLoading.value || !extInfo.isReady.value) {
+        return <div class="skeleton h-full w-full" />
+      }
+
+      const info = extInfo.state.value
+      if (!info) {
+        return (
+          <div class="flex flex-1 items-center justify-center">
+            <Empty layout="compact" title={`未找到番号 [${props.avNumber}] 信息`} />
+          </div>
+        )
+      }
+
+      return (
+        <>
+          <div class="flex h-24 w-36 items-center justify-center">
+            <a href="javascript:void(0)" {...{ alt: info.title }} class="block h-full w-full">
+              <Image
+                src={info.cover?.url ?? ''}
+                alt={info.title ?? ''}
+                loader={coverLoader.value}
+                class="size-full"
+              />
+            </a>
+          </div>
+
+          <div class="flex flex-1 flex-col gap-2">
+            <div class="text-md text-base-content/70 ml-2">
+              <a
+                href={info.detailUrl}
+                target="_blank"
+                title={info.title}
+                {...{ alt: info.title }}
+                class="hover:text-primary line-clamp-1 transition-colors ease-[var(--ui-ease-standard)] hover:underline"
+              >
+                {`${info.source} ${info.title ?? ''}`}
+              </a>
+            </div>
+
+            <div class="ml-2 flex flex-1 items-start gap-5">
+              <div class="flex min-w-32 flex-col gap-0.5">
+                <div class="flex items-start gap-2 text-xs">
+                  <span class="text-base-content/70 h-5 w-8 shrink-0">番号</span>
+                  <span class="text-base-content/70 line-clamp-1 flex flex-1 flex-wrap gap-2">
+                    {info.avNumber
+                      ? (
+                          <a
+                            href={info.detailUrl}
+                            target="_blank"
+                            {...{ alt: info.title }}
+                            class="hover:text-primary transition-colors ease-[var(--ui-ease-standard)] hover:underline"
+                          >
+                            {info.avNumber}
+                          </a>
+                        )
+                      : '-'}
+                  </span>
+                </div>
+
+                <div class="flex items-start gap-2 text-xs opacity-60">
+                  <span class="text-base-content/70 h-5 w-8 shrink-0">日期</span>
+                  <span class="text-base-content/70 line-clamp-1 flex flex-1 flex-wrap gap-2">{info.date ? format.date(info.date) : '-'}</span>
+                </div>
+
+                <div class="flex items-start gap-2 text-xs opacity-60">
+                  <span class="text-base-content/70 h-5 w-8 shrink-0">时长</span>
+                  <span class="text-base-content/70 line-clamp-1 flex flex-1 flex-wrap gap-2">{info.duration ? format.duration(info.duration) : '-'}</span>
+                </div>
+              </div>
+
+              <div class="flex min-w-32 flex-col gap-0.5">
+                <div class="flex items-start gap-2 text-xs">
+                  <span class="text-base-content/70 h-5 w-8 shrink-0">演员</span>
+                  <span class="text-base-content/70 line-clamp-1 flex flex-1 flex-wrap gap-2">
+                    {info.actors?.map(actor => (
+                      <a
+                        key={actor.url}
+                        href={actor.url}
+                        target="_blank"
+                        {...{ alt: actor.name }}
+                        class="hover:text-primary transition-colors ease-[var(--ui-ease-standard)] hover:underline"
+                      >
+                        {actor.name}
+                      </a>
+                    )) ?? '-'}
+                  </span>
+                </div>
+
+                <div class="flex items-start gap-2 text-xs opacity-60">
+                  <span class="text-base-content/70 h-5 w-8 shrink-0">导演</span>
+                  <span class="text-base-content/70 line-clamp-1 flex flex-1 flex-wrap gap-2">
+                    {info.director?.map(director => (
+                      <a
+                        key={director.url}
+                        href={director.url}
+                        target="_blank"
+                        {...{ alt: director.name }}
+                        class="hover:text-primary transition-colors ease-[var(--ui-ease-standard)] hover:underline"
+                      >
+                        {director.name}
+                      </a>
+                    )) ?? '-'}
+                  </span>
+                </div>
+
+                {info.category && (
+                  <div class="flex items-start gap-2 text-xs opacity-60">
+                    <span class="text-base-content/70 h-5 w-8 shrink-0">分类</span>
+                    <span class="text-base-content/70 line-clamp-1 flex flex-1 flex-wrap gap-2">
+                      {info.category.map(category => (
+                        <a
+                          key={category.url}
+                          href={category.url}
+                          target="_blank"
+                          {...{ alt: category.name }}
+                          class="bg-base-200 hover:bg-base-200 rounded px-1 py-[1px] text-xs"
+                        >
+                          {category.name}
+                        </a>
+                      ))}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div class="text-base-content/40 absolute right-4 bottom-2 text-xs">{props.avNumber}</div>
+        </>
+      )
+    }
+
+    return () => (
+      <div ref={extInfoRef} class="h-24 w-full px-20">
+        <div class="group relative flex h-full items-center gap-1">{renderContent()}</div>
+      </div>
+    )
+  },
+})

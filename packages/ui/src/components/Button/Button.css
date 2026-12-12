@@ -1,0 +1,39 @@
+@layer components {
+  .ui-button {
+    border-start-start-radius: var(--join-ss, 9999px);
+    border-start-end-radius: var(--join-se, 9999px);
+    border-end-end-radius: var(--join-ee, 9999px);
+    border-end-start-radius: var(--join-es, 9999px);
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+}
+
+@layer utilities {
+  @media (hover: hover) {
+    .ui-button.btn-ghost:hover:not(:disabled, [aria-disabled='true'], .btn-active) {
+      --btn-bg: var(--ui-state-hover);
+      --btn-border: transparent;
+    }
+  }
+
+  .ui-button.btn-ghost:active:not(:disabled, [aria-disabled='true'], .btn-active) {
+    --btn-bg: var(--ui-state-pressed);
+    --btn-border: transparent;
+  }
+
+  .ui-button.btn-soft {
+    --btn-soft-bg: var(--color-base-200);
+  }
+
+  .ui-button.btn-sm {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  @variant motion-reduce {
+    .ui-button {
+      transition: none;
+    }
+  }
+}

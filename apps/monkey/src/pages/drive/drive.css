@@ -1,0 +1,255 @@
+@reference '../../styles/main.css';
+
+.drive-page {
+  --main-content-gutter: max(calc(var(--spacing) * 4), env(safe-area-inset-left), env(safe-area-inset-right));
+  --ui-header-offset: 0px;
+  --ui-header-gutter: var(--main-content-gutter);
+  --drive-dock-width: calc(100dvw - var(--sider-width) - 1rem);
+  --drive-bottom-gap: calc(env(safe-area-inset-bottom) + 1rem);
+}
+
+.drive-tag-filter {
+  --drive-tag-filter-header-top: calc(3.75rem + env(safe-area-inset-top));
+
+  .tag-filter__header {
+    position: sticky;
+    z-index: var(--ui-z-raised);
+    inset-block-start: var(--drive-tag-filter-header-top);
+    background-color: var(--ui-surface-bg, var(--color-base-100));
+  }
+
+  .tag-filter__header::after {
+    position: absolute;
+    inset-block-start: 100%;
+    inset-inline: 0;
+    block-size: var(--ui-scroll-fade-compact);
+    pointer-events: none;
+    opacity: var(--ui-scroll-fade-start, 0);
+    content: '';
+
+    @apply ui-scroll-fade-surface;
+  }
+
+  .tag-filter__list input {
+    scroll-margin-block-start: calc(var(--drive-tag-filter-header-top) + var(--tag-filter-header-height));
+  }
+}
+
+.drive-subtitle-preview {
+  --ui-drawer-size: min(70dvh, 40rem);
+}
+
+.drive-page[data-app-drive-subtitle] {
+  padding-bottom: min(70dvh, 40rem);
+}
+
+.drive-page--split[data-app-drive-subtitle] {
+  padding-bottom: 0;
+}
+
+.drive-page--split[data-app-drive-subtitle] .drive-page__body {
+  padding-bottom: min(70dvh, 40rem);
+}
+
+.drive-page[data-app-drive-subtitle] .drive-bottom-dock {
+  bottom: calc(min(70dvh, 40rem) + var(--drive-bottom-gap));
+}
+
+@media (width >= 64rem) {
+  .drive-page[data-app-drive-subtitle],
+  .drive-subtitle-preview {
+    --drive-subtitle-width: 26.25rem;
+  }
+
+  .drive-page[data-app-drive-subtitle] {
+    --drive-dock-width: calc(100dvw - var(--sider-width) - var(--drive-subtitle-width) - 1rem);
+    padding-right: var(--drive-subtitle-width);
+    padding-bottom: 0;
+  }
+
+  .drive-page--split[data-app-drive-subtitle] .drive-page__body {
+    padding-bottom: 0;
+  }
+
+  .drive-subtitle-preview {
+    --ui-drawer-size: var(--drive-subtitle-width);
+  }
+
+  .drive-page[data-app-drive-subtitle] .drive-bottom-dock {
+    right: var(--drive-subtitle-width);
+    bottom: var(--drive-bottom-gap);
+  }
+}
+
+.drive-page--split {
+  --drive-header-height: calc(4rem + env(safe-area-inset-top));
+  timeline-scope: --drive-page-scroll;
+}
+
+.drive-page__header {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  /* 纹理延伸到侧栏背后，侧栏导航仍位于头部之上。 */
+  z-index: calc(var(--ui-z-header) - 1);
+}
+
+.drive-page--split .drive-header {
+  position: relative;
+  top: auto;
+  z-index: auto;
+}
+
+.drive-page__scroll {
+  --ui-scrollbar-track-inset-start: max(0.5rem, var(--drive-header-height));
+  background-color: var(--color-base-100);
+  padding-top: var(--drive-header-height);
+  scroll-padding-top: var(--drive-header-height);
+  scroll-timeline-name: --drive-page-scroll;
+  scroll-timeline-axis: block;
+}
+
+.drive-page--split .drive-header [data-ui-header-backdrop] {
+  animation-timeline: --drive-page-scroll;
+}
+
+.drive-header {
+  /* 纹理延伸到侧栏背后，侧栏导航仍位于头部之上。 */
+  z-index: calc(var(--ui-z-header) - 1);
+  padding-top: env(safe-area-inset-top);
+
+  [data-ui-header-content] {
+    overflow-x: visible;
+  }
+
+  [data-ui-header-backdrop] {
+    --ui-scroll-fade-color: var(--color-base-100);
+    --ui-scroll-fade-solid: 55%;
+    --ui-scroll-fade-opacity: 100%;
+    left: calc(-1 * var(--sider-width));
+    bottom: -3rem;
+    opacity: 0;
+    animation-timeline: scroll(nearest);
+    animation-range: 0 3rem;
+  }
+}
+
+.drive-search-bar {
+  display: grid;
+  grid-template-areas: 'title actions' 'input input';
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.drive-search-title {
+  grid-area: title;
+  min-height: 2.5rem;
+}
+
+.drive-search-input {
+  grid-area: input;
+  width: 100%;
+  max-width: 40rem;
+  justify-self: center;
+}
+
+.drive-search-actions {
+  grid-area: actions;
+}
+
+@container (width >= 40rem) {
+  .drive-search-bar {
+    grid-template-areas: 'title input actions';
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+}
+
+@container (width >= 56rem) {
+  .drive-search-bar {
+    grid-template-columns: minmax(10rem, 1fr) minmax(0, 40rem) minmax(10rem, 1fr);
+  }
+}
+
+@supports not (animation-timeline: scroll()) {
+  .drive-header [data-ui-header-backdrop] {
+    bottom: -1.5rem;
+    opacity: 1;
+    animation: none;
+  }
+}
+
+@supports not (timeline-scope: --drive-page-scroll) {
+  .drive-page--split .drive-header [data-ui-header-backdrop] {
+    bottom: -1.5rem;
+    opacity: 1;
+    animation: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .drive-header .drive-search-conditions button,
+  .drive-search-recovery button {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}
+
+@media (pointer: coarse) and (height <= 30rem) {
+  .drive-search-conditions {
+    flex-wrap: nowrap;
+  }
+
+  .drive-search-chips {
+    order: 0;
+    flex: 1;
+    width: auto;
+  }
+}
+
+.drive-bottom-dock {
+  isolation: isolate;
+
+  &::before {
+    content: '';
+    position: absolute;
+    top: -4rem;
+    right: 0;
+    bottom: calc(-1 * var(--drive-bottom-gap));
+    left: 0;
+    z-index: var(--ui-z-under);
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  &[data-app-drive-bottom]::before {
+    opacity: 1;
+  }
+}
+
+.drive-bottom-dock::before {
+  --ui-scroll-fade-direction: to top;
+  --ui-scroll-fade-color: var(--color-base-100);
+  --ui-scroll-fade-opacity: 32%;
+
+  @apply ui-scroll-fade-surface;
+}
+
+@variant not-app-compact {
+  .drive-bottom-dock {
+    width: fit-content;
+    max-width: var(--drive-dock-width);
+    margin-inline: auto;
+
+    &::before {
+      top: -2.5rem;
+      right: auto;
+      left: 50%;
+      width: min(calc(100% + 6rem), 38rem, calc(100dvw - var(--sider-width)));
+      transform: translateX(-50%);
+      /* 横向留出平缓的承托区，避免径向遮罩在控件周围形成光斑。 */
+      mask-image: linear-gradient(to right, transparent, black 20%, black 80%, transparent);
+    }
+  }
+}

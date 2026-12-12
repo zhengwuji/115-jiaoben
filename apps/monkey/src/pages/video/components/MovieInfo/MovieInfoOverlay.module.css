@@ -1,0 +1,132 @@
+@reference '@115master/ui/styles.css';
+
+/* Clipped 2-stage blur avoids optical seams and shrinks the blurred area. */
+.scrimBlurSoft {
+  top: 12%;
+  backdrop-filter: blur(6px) saturate(108%);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(0 0 0 / 0.22) 10%,
+    rgb(0 0 0 / 0.65) 20%,
+    black 32%,
+    black 100%
+  );
+}
+
+.scrimBlurDeep {
+  top: 28%;
+  backdrop-filter: blur(16px) saturate(118%);
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgb(0 0 0 / 0.18) 12%,
+    rgb(0 0 0 / 0.58) 26%,
+    black 42%,
+    black 100%
+  );
+}
+
+.scrimGradient {
+  background: linear-gradient(
+    to bottom,
+    oklch(0% 0 0 / 0) 0%,
+    oklch(5% 0.004 270 / 0.01) 8%,
+    oklch(5% 0.004 270 / 0.035) 15%,
+    oklch(5% 0.005 270 / 0.08) 21%,
+    oklch(5% 0.005 270 / 0.15) 27%,
+    oklch(5% 0.005 270 / 0.26) 33.3333%,
+    oklch(5% 0.005 270 / 0.39) 40%,
+    oklch(5% 0.005 270 / 0.53) 48%,
+    oklch(5% 0.005 270 / 0.66) 58%,
+    oklch(4% 0.005 270 / 0.76) 70%,
+    oklch(4% 0.005 270 / 0.83) 84%,
+    oklch(4% 0.005 270 / 0.88) 100%
+  );
+}
+
+.scrimFullBlur {
+  backdrop-filter: blur(16px) saturate(118%);
+}
+
+.scrimFullDark {
+  background: linear-gradient(
+    to bottom,
+    oklch(4% 0.005 270 / 0.82) 0%,
+    oklch(4% 0.005 270 / 0.82) 15%,
+    oklch(4% 0.005 270 / 0.78) 33.3333%,
+    oklch(4% 0.005 270 / 0.67) 50%,
+    oklch(4% 0.005 270 / 0.42) 70%,
+    oklch(4% 0.005 270 / 0) 100%
+  );
+}
+
+.cue {
+  --cue-idle-color: rgb(255 255 255 / 0.44);
+}
+
+.cue[data-controls-visible='false'] {
+  --cue-idle-color: rgb(255 255 255 / 0.35);
+}
+
+.cue:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
+}
+
+.cueBar {
+  display: block;
+  width: 44px;
+  height: 4px;
+  border-radius: calc(infinity * 1px);
+  background-color: var(--cue-idle-color);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.28);
+  transition: background-color 150ms var(--ui-ease-standard);
+}
+
+.cue:is(:hover, :focus-visible) .cueBar {
+  background-color: rgb(255 255 255 / 0.96);
+}
+
+.cueTooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% -4px;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  padding: 4px 9px;
+  border-radius: calc(infinity * 1px);
+  background-color: rgb(0 0 0 / 0.83);
+  font-size: 12px;
+  transition: opacity 130ms var(--ui-ease-standard);
+}
+
+.cue:is(:hover, :focus-visible) .cueTooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+@container player (width >= 48rem) {
+  .cue[data-controls-visible='true'][data-compact-progress='true'] .cueTooltip {
+    bottom: calc(100% + 24px);
+  }
+}
+
+@container player (width < 48rem) {
+  .cue[data-controls-visible='true'] .cueTooltip {
+    left: calc(100% + 2px);
+    bottom: 50%;
+    translate: 0 50%;
+    padding-inline: 5px;
+    font-size: clamp(10px, 3.3cqw, 12px);
+  }
+}
+
+@variant motion-reduce {
+  .cueBar,
+  .cueTooltip {
+    transition: none;
+  }
+}

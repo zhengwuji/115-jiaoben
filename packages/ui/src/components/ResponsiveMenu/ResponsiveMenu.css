@@ -1,0 +1,111 @@
+@layer components {
+  .ui-responsive-menu__backdrop {
+    cursor: default;
+  }
+
+  .ui-responsive-menu__positioner {
+    position: fixed;
+    width: max-content;
+    max-width: calc(100dvw - 1.25rem);
+  }
+
+  .ui-responsive-menu__dropdown {
+    width: max-content;
+    max-width: 100%;
+    max-height: calc(100dvh - 1.25rem);
+    overflow: auto;
+    overscroll-behavior: contain none;
+  }
+
+  .ui-responsive-menu__drawer.ui-drawer--bottom .ui-drawer__panel {
+    width: 100%;
+    min-height: min(14rem, 45dvh);
+    height: auto;
+    max-height: min(80dvh, 24rem);
+  }
+
+  .ui-responsive-menu__sheet {
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .ui-responsive-menu__content {
+    min-width: 0;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain none;
+    padding: 0 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .ui-responsive-menu__items {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .ui-responsive-menu__items > li:not([hidden]) ~ li:not([hidden]) {
+    border-top: 1px solid var(--ui-field-group-divider, color-mix(in oklab, var(--color-base-content) 6%, transparent));
+  }
+
+  .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem']) {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    width: calc(100% + var(--ui-field-group-padding-x, 0.75rem) * 2);
+    min-height: 3.25rem;
+    margin-inline: calc(var(--ui-field-group-padding-x, 0.75rem) * -1);
+    padding-inline: var(--ui-field-group-padding-x, 0.75rem);
+    padding-block: 0.625rem;
+    border: 0;
+    background-color: transparent;
+    color: inherit;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: start;
+    cursor: pointer;
+    transition: background-color 150ms var(--ui-ease-standard);
+  }
+
+  .ui-responsive-menu__items > li:first-child > :is(a, button, [role^='menuitem']) {
+    border-start-start-radius: var(--ui-field-group-radius, 0.75rem);
+    border-start-end-radius: var(--ui-field-group-radius, 0.75rem);
+  }
+
+  .ui-responsive-menu__items > li:last-child > :is(a, button, [role^='menuitem']) {
+    border-end-start-radius: var(--ui-field-group-radius, 0.75rem);
+    border-end-end-radius: var(--ui-field-group-radius, 0.75rem);
+  }
+
+  .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem']):focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+
+  .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem']):active:not(:disabled, [aria-disabled='true']) {
+    background-color: color-mix(in oklab, var(--color-base-content) 14%, transparent);
+  }
+
+  .ui-responsive-menu__items > li.menu-disabled > :is(a, button, [role^='menuitem']),
+  .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem']):disabled,
+  .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem'])[aria-disabled='true'] {
+    opacity: 0.45;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  @media (hover: hover) {
+    .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem']):hover:not(:disabled, [aria-disabled='true']) {
+      background-color: var(--ui-field-muted);
+    }
+  }
+
+  @variant motion-reduce {
+    .ui-responsive-menu__items > li > :is(a, button, [role^='menuitem']) {
+      transition: none;
+    }
+  }
+}

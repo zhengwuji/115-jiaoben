@@ -1,0 +1,14 @@
+@reference '@115master/ui/styles.css';
+
+@media (width < 40rem) {
+  [data-player-shortcuts-actions] {
+    --ui-scroll-fade-direction: to top;
+    --ui-scroll-fade-solid: calc(100% - 3rem);
+
+    @apply ui-scroll-fade-surface;
+
+    @media (forced-colors: active) {
+      background-color: Canvas;
+    }
+  }
+}

@@ -1,0 +1,27 @@
+/* These classes set the background, text color, border, and shadow. */
+.ui-surface-panel,
+.ui-surface-canvas,
+.ui-surface-floating,
+.ui-surface-overlay {
+  --ui-surface-bg: var(--ui-surface-neutral-bg);
+  --ui-surface-border: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+
+  color: var(--color-base-content);
+  background-color: var(--ui-surface-bg);
+  border: var(--border) solid var(--ui-surface-border);
+  box-shadow:
+    0 2px 8px oklch(0% 0 0 / 0.08),
+    0 12px 32px oklch(0% 0 0 / 0.16);
+}
+
+/* Use the page background for layouts with sidebars or grouped fields. */
+.ui-surface-canvas {
+  --ui-surface-bg: var(--color-base-100);
+}
+
+.ui-surface-overlay {
+  --ui-surface-bg: oklch(22.7% 0.004 286.1);
+  --ui-surface-border: oklch(100% 0 0 / 0.12);
+
+  color: oklch(98% 0 0);
+}

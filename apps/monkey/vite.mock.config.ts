@@ -1,0 +1,83 @@
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { dirname, resolve, sep } from 'node:path'
+import { playerCoreMetadataPlugin, resolveLibmediaEntry } from '@115master/player-drivers/vite'
+import vueJsx from '@vitejs/plugin-vue-jsx'
+import { defineConfig } from 'vite'
+import svgLoader from 'vite-svg-loader'
+import { tailwindcss } from './plugins/tailwind.ts'
+import { CDN_BASE_URL } from './src/constants/index.ts'
+
+const mock = resolve(import.meta.dirname, 'dev/mock')
+const avPlayerEntry = resolveLibmediaEntry()
+const libmedia = dirname(avPlayerEntry)
+const wasm = resolve(libmedia, 'wasm')
+const libmediaBaseUrl = '/mock-libmedia'
+
+export default defineConfig({
+  root: mock,
+  publicDir: resolve(mock, 'public'),
+  cacheDir: resolve(import.meta.dirname, 'node_modules/.vite-mock'),
+  define: { 'import.meta.env.VITE_LIBMEDIA_BASE_URL': JSON.stringify(libmediaBaseUrl) },
+  resolve: {
+    alias: [
+      { find: '@/utils/drive115Instance', replacement: resolve(mock, 'drive115Instance.ts') },
+      { find: '@/utils/actressFaceDB', replacement: resolve(mock, 'actressFaceDB.ts') },
+      { find: /^@\/utils\/jav$/, replacement: resolve(mock, 'jav.ts') },
+      { find: /^@\/utils\/jav\/javDB$/, replacement: resolve(mock, 'jav.ts') },
+      { find: '@/uploads/transport', replacement: resolve(mock, 'upload-runtime.ts') },
+      { find: /^@115master\/subtitle-source$/, replacement: resolve(mock, 'subtitle-source.ts') },
+      { find: /^\$$/, replacement: resolve(mock, 'userscript.ts') },
+      { find: /^vite-plugin-monkey\/dist\/client$/, replacement: resolve(mock, 'userscript.ts') },
+      { find: '@', replacement: resolve(import.meta.dirname, 'src') },
+    ],
+  },
+  optimizeDeps: { exclude: ['@libmedia/avplayer'] },
+  server: {
+    host: '0.0.0.0',
+    port: 5261,
+    strictPort: true,
+    fs: { allow: [resolve(import.meta.dirname, '../..')] },
+    headers: {
+      'Content-Security-Policy': [
+        'default-src \'self\' blob: data:',
+        `script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: ${CDN_BASE_URL}`,
+        'style-src \'self\' \'unsafe-inline\'',
+        `connect-src 'self' ws: wss: blob: data: ${CDN_BASE_URL} https://storage.googleapis.com/mediapipe-models/`,
+        'img-src \'self\' blob: data:',
+        'media-src \'self\' blob:',
+        'worker-src \'self\' blob:',
+        'frame-src \'none\'',
+        'object-src \'none\'',
+      ].join('; '),
+    },
+  },
+  plugins: [
+    {
+      name: 'mock-local-libmedia',
+      configureServer(server) {
+        server.middlewares.use(libmediaBaseUrl, async (request, response, next) => {
+          const path = resolve(libmedia, `.${decodeURIComponent((request.url ?? '/').split('?')[0])}`)
+          const isPlayer = path === avPlayerEntry
+          const isWasm = path.startsWith(`${wasm}${sep}`) && path.endsWith('.wasm')
+          if (!isPlayer && !isWasm) {
+            response.statusCode = 404
+            response.end()
+            return
+          }
+          try {
+            const info = await stat(path)
+            response.setHeader('Content-Type', isPlayer ? 'text/javascript' : 'application/wasm')
+            response.setHeader('Content-Length', info.size)
+            createReadStream(path).pipe(response)
+          }
+          catch { next() }
+        })
+      },
+    },
+    playerCoreMetadataPlugin(),
+    vueJsx(),
+    tailwindcss(),
+    svgLoader(),
+  ],
+})

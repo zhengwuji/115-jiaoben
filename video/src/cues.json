@@ -1,0 +1,41 @@
+{
+  "fps": 30,
+  "bpm": 120,
+  "totalFrames": 960,
+  "chapters": {
+    "ch1": { "from": 0, "duration": 240 },
+    "ch2": { "from": 240, "duration": 240 },
+    "ch3": { "from": 480, "duration": 240 },
+    "ch4": { "from": 720, "duration": 240 }
+  },
+  "events": {
+    "introZoomStart": 45,
+    "themeSplit": 60,
+    "coverPan": 90,
+    "morphCard": 120,
+    "morphList": 135,
+    "morphDrag": 150,
+    "morphConfirm": 165,
+    "fastCutFrames": [180, 188, 195, 203, 210, 218, 225, 233],
+    "ultraDrop": 240,
+    "ultraMacro": 285,
+    "beautySplit": 315,
+    "beautyWipe": 360,
+    "subtitleFocus": 405,
+    "offlineWhip": 450,
+    "galleryBreath": 480,
+    "galleryFilmstrip": 510,
+    "galleryFull1": 540,
+    "gallerySlide2": 600,
+    "galleryZoom3": 660,
+    "mcpPrompt": 720,
+    "mcpStep1": 750,
+    "mcpStep2": 780,
+    "mcpStep3": 810,
+    "bento1": 840,
+    "bento2": 855,
+    "bento3": 870,
+    "bento4": 885,
+    "logoDrop": 900
+  }
+}

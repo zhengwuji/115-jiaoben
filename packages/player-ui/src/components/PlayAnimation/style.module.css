@@ -1,0 +1,17 @@
+@reference '@115master/ui/styles.css';
+
+.playback {
+  opacity: 0;
+  transition: opacity 200ms var(--ui-ease-exit);
+}
+
+.playback[data-paused='true'] {
+  opacity: 1;
+  transition-timing-function: var(--ui-ease-enter);
+}
+
+@variant motion-reduce {
+  .playback {
+    transition: none;
+  }
+}

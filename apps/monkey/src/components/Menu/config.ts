@@ -1,0 +1,38 @@
+import type { MenuItem } from './Menu.types'
+import { ALL_FILES_LABEL } from '@/constants'
+import { I } from '@/icons'
+
+export const MENU_CONFIG: MenuItem[] = [
+  {
+    id: 'files',
+    icon: I.ALL_FILE,
+    name: ALL_FILES_LABEL,
+    to: {
+      name: 'drive',
+      params: {
+        cid: '',
+      },
+    },
+    activeMatch: {
+      name: 'drive',
+      notParams: { area: ['star', 'recent', 'trash', 'share', 'search'] },
+    },
+  },
+  {
+    id: 'star',
+    icon: I.BOOKMARK,
+    name: '收藏',
+    to: '/drive/star',
+    activeMatch: {
+      name: 'drive',
+      params: { area: 'star' },
+    },
+  },
+  {
+    id: 'trash',
+    icon: I.DELETE,
+    name: '回收站',
+    to: { name: 'trash' },
+    activeMatch: { name: 'trash' },
+  },
+]

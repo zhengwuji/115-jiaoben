@@ -1,0 +1,35 @@
+name: 影片代码提取错误
+description: 反馈文件或文件夹名称中的影片代码提取结果有误。
+title: 影片代码提取错误
+labels: ['bug:movie-code']
+type: Bug
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > [!TIP]
+        > 文件名和提取结果已自动转为 UTF-8 Base64，编码可还原，提交前请确认内容可公开。
+  - type: textarea
+    id: filename-base64
+    attributes:
+      label: 文件名（Base64）
+      description: 保留脚本自动填写的编码值，文件夹使用文件夹名称。
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: movie-code-base64
+    attributes:
+      label: 实际提取结果（Base64）
+      description: 保留脚本自动填写的编码值。
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: expected-code
+    attributes:
+      label: 预期影片代码（Base64）
+      description: 填写正确的影片代码，采用 Base64 格式；[去转换 Base64](https://devtool.tech/base64)
+      placeholder: 5aaC77yaQkJJLTE0Mg==
+    validations:
+      required: true

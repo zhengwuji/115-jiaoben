@@ -1,0 +1,62 @@
+{
+  "name": "@115master/shared",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@9.15.9",
+  "description": "Shared utilities for 115Master",
+  "author": "cbingb666",
+  "license": "MIT",
+  "homepage": "https://github.com/cbingb666/115master",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cbingb666/115master.git",
+    "directory": "/packages/shared"
+  },
+  "bugs": {
+    "url": "https://github.com/cbingb666/115master/issues"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./115polyfills": {
+      "types": "./dist/115polyfills/index.d.ts",
+      "default": "./dist/115polyfills/index.js"
+    },
+    "./mcpBridge": {
+      "types": "./dist/mcpBridge.d.ts",
+      "default": "./dist/mcpBridge.js"
+    }
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint --cache --cache-location node_modules/.cache/eslint/.eslintcache",
+    "lint:fix": "eslint --fix",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "localforage": "^1.10.0",
+    "lodash": "^4.17.21"
+  },
+  "devDependencies": {
+    "@115master/eslint-config": "workspace:*",
+    "@115master/tsconfig": "workspace:*",
+    "@types/lodash": "^4.17.15",
+    "@vitest/coverage-v8": "^4.1.10",
+    "happy-dom": "^20.10.3",
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.10"
+  }
+}

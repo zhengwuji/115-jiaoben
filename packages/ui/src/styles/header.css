@@ -1,0 +1,35 @@
+@layer components {
+  .ui-header__backdrop {
+    position: absolute;
+    top: calc(-1 * var(--ui-header-offset, calc(var(--spacing) * 2)));
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: var(--ui-z-under);
+    pointer-events: none;
+    opacity: 0;
+    --ui-scroll-fade-color: oklch(15% 0.01 260);
+    --ui-scroll-fade-opacity: 30%;
+
+    @apply ui-scroll-fade-surface;
+    animation: ui-header-backdrop var(--ui-ease-linear) both;
+    animation-timeline: scroll(root);
+    animation-range: 0 15vh;
+  }
+
+  [data-theme='light'] .ui-header__backdrop {
+    --ui-scroll-fade-color: oklch(100% 0 0);
+    --ui-scroll-fade-opacity: 60%;
+  }
+}
+
+@keyframes ui-header-backdrop {
+  0%,
+  30% {
+    opacity: 0;
+  }
+
+  100% {
+    opacity: 1;
+  }
+}

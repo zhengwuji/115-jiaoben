@@ -1,0 +1,40 @@
+import type { ShortcutsCatalog } from '@115master/player-features'
+import { ACTION_GROUPS } from '@115master/player-features'
+
+/** Monkey 视频页为播放器扩展的快捷键目录。 */
+export const VIDEO_SHORTCUTS = {
+  actionMap: {
+    toggleFavorite: {
+      name: '收藏',
+      group: ACTION_GROUPS.EXTERNAL,
+    },
+    deleteCurrentFile: {
+      name: '删除当前文件',
+      group: ACTION_GROUPS.EXTERNAL,
+    },
+    toggleBookmark: {
+      name: '添加/移除书签',
+      group: ACTION_GROUPS.EXTERNAL,
+    },
+    prevBookmark: {
+      name: '上一个书签',
+      group: ACTION_GROUPS.EXTERNAL,
+    },
+    nextBookmark: {
+      name: '下一个书签',
+      group: ACTION_GROUPS.EXTERNAL,
+    },
+    playWithIINA: {
+      name: 'IINA 播放',
+      group: ACTION_GROUPS.EXTERNAL,
+    },
+  },
+  actionKeyBindings: {
+    toggleFavorite: [],
+    deleteCurrentFile: [],
+    toggleBookmark: [],
+    prevBookmark: [],
+    nextBookmark: [],
+    playWithIINA: [],
+  },
+} satisfies ShortcutsCatalog

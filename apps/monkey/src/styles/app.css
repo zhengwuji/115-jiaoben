@@ -1,0 +1,359 @@
+@custom-variant app-compact {
+  @media ((width < 40rem) or ((width < 56rem) and (orientation: portrait)) or ((pointer: coarse) and (height <= 30rem))) {
+    @slot;
+  }
+}
+
+@custom-variant app-sider-collapsed {
+  @media (width < 56rem), ((pointer: coarse) and (height <= 30rem)) {
+    @slot;
+  }
+}
+
+@utility app-sider-space {
+  --sider-width: 16rem;
+
+  @variant app-sider-collapsed {
+    --sider-width: 4rem;
+  }
+
+  @variant app-compact {
+    --sider-width: 0px;
+  }
+}
+
+@utility app-font-file-size {
+  font-feature-settings: 'case' 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@utility app-dialog-sider {
+  margin-block: calc(var(--spacing) * 2);
+  margin-inline-start: calc(var(--spacing) * 2);
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  border: var(--border) solid color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  background-color: var(--ui-surface-subtle-bg);
+}
+
+@utility app-field-choice {
+  background-color: var(--ui-field-surface);
+
+  @variant hover {
+    &:enabled {
+      background-color: color-mix(in oklab, var(--ui-field-surface) 90%, var(--color-base-content));
+    }
+  }
+
+  &:disabled {
+    background-color: var(--ui-field-muted);
+    color: color-mix(in oklab, var(--color-base-content) 45%, var(--ui-field-muted));
+    cursor: not-allowed;
+  }
+}
+
+@utility app-shadow {
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.01),
+    0 2px 2px rgba(0, 0, 0, 0.01),
+    0 4px 4px rgba(0, 0, 0, 0.02),
+    0 8px 8px rgba(0, 0, 0, 0.03),
+    0 14px 14px rgba(0, 0, 0, 0.03);
+}
+
+[data-theme='light'] .app-shadow {
+  box-shadow:
+    0 1px 1px rgba(0, 0, 0, 0.03),
+    0 2px 2px rgba(0, 0, 0, 0.04),
+    0 4px 4px rgba(0, 0, 0, 0.05),
+    0 8px 8px rgba(0, 0, 0, 0.06),
+    0 14px 14px rgba(0, 0, 0, 0.07);
+}
+
+@utility app-text-shadow {
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.01),
+    0 0 2px rgba(0, 0, 0, 0.01),
+    0 0 4px rgba(0, 0, 0, 0.02),
+    0 0 8px rgba(0, 0, 0, 0.03),
+    0 0 14px rgba(0, 0, 0, 0.03);
+}
+
+@utility app-text-shadow-dark {
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 0.02),
+    0 0 2px rgba(0, 0, 0, 0.02),
+    0 0 4px rgba(0, 0, 0, 0.03),
+    0 0 8px rgba(0, 0, 0, 0.04),
+    0 0 14px rgba(0, 0, 0, 0.04);
+}
+
+@keyframes app-slide-in-right {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@utility app-animate-slide-in-right {
+  animation: app-slide-in-right 0.3s var(--ui-ease-enter);
+
+  @variant motion-reduce {
+    animation: none;
+    transition-property: opacity, color, background-color;
+  }
+}
+
+@keyframes app-bg-task-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes app-bg-task-pulse-reduced {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.9;
+  }
+}
+
+@utility app-bg-task-indeterminate {
+  animation: app-bg-task-indeterminate 1.4s var(--ui-ease-standard) infinite;
+
+  @variant motion-reduce {
+    width: 100%;
+    transform: none;
+    animation: app-bg-task-pulse-reduced 2.4s var(--ui-ease-standard) infinite;
+  }
+}
+
+.app-bg-task-host {
+  transition: bottom 240ms var(--ui-ease-move);
+}
+
+.app-bg-task-surface {
+  transition:
+    width 240ms var(--ui-ease-move),
+    height 240ms var(--ui-ease-move),
+    border-radius 240ms var(--ui-ease-move);
+}
+
+.app-bg-task-drawer.ui-drawer--bottom .ui-drawer__panel {
+  block-size: auto;
+  max-block-size: min(70dvh, 28rem);
+}
+
+.app-bg-task-tray-enter-active {
+  transition:
+    transform 220ms var(--ui-ease-enter),
+    opacity 200ms var(--ui-ease-enter);
+}
+
+.app-bg-task-tray-enter-from,
+.app-bg-task-tray-leave-to {
+  opacity: 0;
+  transform: translateY(8px) scale(0.97);
+}
+
+.app-bg-task-tray-leave-active {
+  pointer-events: none;
+  transition:
+    transform 160ms var(--ui-ease-exit),
+    opacity 160ms var(--ui-ease-exit);
+}
+
+.app-bg-task-content-enter-active {
+  transition: opacity 180ms var(--ui-ease-enter) 40ms;
+}
+
+.app-bg-task-content-enter-from,
+.app-bg-task-content-leave-to {
+  opacity: 0;
+}
+
+.app-bg-task-content-leave-active {
+  pointer-events: none;
+  transition: opacity 80ms var(--ui-ease-exit);
+}
+
+@variant motion-reduce {
+  .app-bg-task-host,
+  .app-bg-task-surface,
+  .app-bg-task-tray-enter-active,
+  .app-bg-task-tray-leave-active,
+  .app-bg-task-content-enter-active,
+  .app-bg-task-content-leave-active {
+    transition: none;
+  }
+}
+
+@layer components {
+  .app-sider-shortcut-list:is([data-app-shortcut-sort-phase='dragging'], [data-app-shortcut-sort-phase='settling'])
+    .app-sider-shortcut-row {
+    transform: translateY(var(--app-shortcut-sort-offset, 0px));
+    transition: transform 160ms var(--ui-ease-move);
+
+    @variant motion-reduce {
+      transition: none;
+    }
+  }
+
+  .app-sider-shortcut-list[data-app-shortcut-sort-phase='dragging']
+    [data-app-shortcut-sort-source]
+    > .app-sider-shortcut-row {
+    transition: none;
+  }
+
+  .app-sider-shortcut-list[data-app-shortcut-sort-phase='settling']
+    [data-app-shortcut-sort-source]
+    > .app-sider-shortcut-row {
+    transition-timing-function: var(--ui-ease-settle);
+  }
+
+  .app-sider-shortcut-list:is([data-app-shortcut-sort-phase='dragging'], [data-app-shortcut-sort-phase='settling'])
+    [data-app-shortcut-sort-source]
+    > .app-sider-shortcut-row {
+    @apply shadow-sm;
+    z-index: var(--ui-z-raised);
+    background-color: var(--color-base-100);
+    outline: 1px solid color-mix(in oklab, var(--color-base-content) 15%, transparent);
+    outline-offset: -1px;
+  }
+
+  .app-sider-shortcut[data-app-shortcut-sort-slot]::before {
+    position: absolute;
+    z-index: var(--ui-z-under);
+    inset: 0;
+    border: 1px solid color-mix(in oklab, var(--color-primary) 32%, transparent);
+    border-radius: var(--radius-lg);
+    background: color-mix(in oklab, var(--color-primary) 12%, transparent);
+    pointer-events: none;
+    content: '';
+  }
+
+  .app-sider-shortcut-list[data-app-shortcut-sort-phase='dragging']
+    [data-app-shortcut-sort-source]
+    .app-sider-shortcut-handle {
+    cursor: grabbing;
+  }
+
+  .app-sider-shortcut-icon {
+    opacity: 0;
+  }
+
+  @media (hover: hover) {
+    .app-sider-shortcut-icon {
+      opacity: 1;
+    }
+
+    .app-sider-shortcut:hover .app-sider-shortcut-icon,
+    .app-sider-shortcut:has(:focus-visible) .app-sider-shortcut-icon,
+    .app-sider-shortcut[data-app-shortcut-sort-source] .app-sider-shortcut-icon {
+      opacity: 0;
+    }
+
+    .app-sider-shortcut-handle {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .app-sider-shortcut:hover .app-sider-shortcut-handle,
+    .app-sider-shortcut:has(:focus-visible) .app-sider-shortcut-handle,
+    .app-sider-shortcut[data-app-shortcut-sort-source] .app-sider-shortcut-handle {
+      opacity: 1;
+      pointer-events: auto;
+    }
+  }
+
+  .app-preferences-dialog {
+    --app-preferences-height: 80dvh;
+  }
+
+  .app-preferences-dialog [data-ui-dialog-panel] {
+    block-size: var(--app-preferences-height);
+  }
+
+  .app-preferences-dialog .ui-navigation-stack__content {
+    --ui-scrollbar-track-inset-start: calc(4rem + var(--ui-dialog-handle-size) + env(safe-area-inset-top));
+  }
+
+  .ui-field-group__body input[type='number'] {
+    appearance: textfield;
+  }
+
+  .ui-field-group__body input[type='number']::-webkit-inner-spin-button,
+  .ui-field-group__body input[type='number']::-webkit-outer-spin-button {
+    margin: 0;
+    appearance: none;
+  }
+
+  @media (width < 40rem) {
+    .app-preferences-dialog .ui-navigation-stack__header {
+      min-height: calc(3.5rem + var(--ui-dialog-handle-size) + env(safe-area-inset-top));
+      padding-block-start: calc(var(--ui-dialog-handle-size) + env(safe-area-inset-top));
+    }
+
+    .app-preferences-dialog .ui-navigation-stack__page {
+      display: flex;
+      flex-direction: column;
+      padding-block-start: calc(4.75rem + var(--ui-dialog-handle-size) + env(safe-area-inset-top)) !important;
+      padding-block-end: max(1.25rem, env(safe-area-inset-bottom)) !important;
+    }
+  }
+
+  .ui-dialog__content:has([data-file-browser-scroll]) {
+    overflow: hidden;
+  }
+
+  .ui-dialog--immersive .ui-dialog__immersive-header.file-browser__header {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+  }
+
+  .file-browser__main > .file-browser__scroll {
+    --file-browser-header-height: calc(3.75rem + var(--ui-dialog-handle-size, 0px));
+    --ui-scrollbar-track-inset-start: max(0.5rem, var(--file-browser-header-height));
+
+    background-color: var(--ui-surface-bg);
+    padding-top: var(--file-browser-header-height);
+    scroll-padding-top: var(--file-browser-header-height);
+  }
+
+  @media (width >= 40rem) {
+    [data-ui-dialog-panel]:has([data-app-captcha-challenge]) {
+      max-width: 40rem;
+    }
+
+    .ui-dialog--immersive [data-ui-dialog-panel]:has([data-file-browser-scroll]) > .ui-dialog__actions {
+      left: 13.5rem;
+    }
+
+    .app-preferences-dialog {
+      --app-preferences-height: min(42rem, calc(100dvh - 3rem));
+    }
+
+    .app-preferences-dialog .ui-navigation-stack__content {
+      --ui-scrollbar-track-inset-start: 0.5rem;
+
+      overflow-y: hidden;
+    }
+
+    .app-preferences-dialog .ui-navigation-stack__page {
+      block-size: 100%;
+      /* 桌面布局由各分栏管理留白和滚动。 */
+      padding: 0 !important;
+    }
+  }
+}
