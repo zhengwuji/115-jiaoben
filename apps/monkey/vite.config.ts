@@ -128,9 +128,9 @@ export default defineConfig({
           icon: logoSvg,
         },
         'downloadURL':
-          'https://github.com/cbingb666/115master/releases/latest/download/115master.user.js',
+          'https://raw.githubusercontent.com/zhengwuji/115-jiaoben/main/apps/monkey/dist/115master.user.js',
         'updateURL':
-          'https://github.com/cbingb666/115master/releases/latest/download/115master.meta.js',
+          'https://raw.githubusercontent.com/zhengwuji/115-jiaoben/main/apps/monkey/dist/115master.meta.js',
       },
       build: {
         fileName: '115master.user.js',

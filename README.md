@@ -33,16 +33,16 @@ https://github.com/user-attachments/assets/5b110f56-a02a-4a30-ba41-eddf5bced5ce
 
 推荐使用 **Chrome + ScriptCat（脚本猫）**。
 
-1. 在 Chrome 130 及以上版本中安装[脚本猫扩展](https://chromewebstore.google.com/detail/scriptcat/ndcooeababalnlpkfedmmbbbgkljhpjf)。
-2. 打开 `chrome://extensions/`。根据 Chrome 版本[启用用户脚本](https://docs.scriptcat.org/docs/use/open-dev/)。
-   - 如果使用 Chrome 138 及以上版本，在脚本猫的详情页开启 **允许运行用户脚本**。
+1. 在 Chrome 130 及以上版本中安装[脚本猫扩展](https://chromewebstore.google.com/detail/scriptcat/ndcooeababalnlpkfedmmbbbgkljhpjf)或[篡改猴（Tampermonkey）v5.3.3+](https://www.tampermonkey.net/)（建议仅启用其中一个脚本管理器，避免互相抢占安装跳转）。
+2. 打开 `chrome://extensions/`。根据 Chrome 版本[启用用户脚本](https://docs.scriptcat.org/docs/use/open-dev/)：
+   - 如果使用 Chrome 138 及以上版本，在扩展详情页开启 **允许运行用户脚本**。
    - 如果使用 Chrome 130 至 137，在扩展程序页面开启 **开发者模式**。
-3. 打开 [115Master 安装链接](https://github.com/cbingb666/115master/releases/latest/download/115master.user.js)。在脚本猫中确认安装。
+   - 若使用篡改猴（Tampermonkey），同时确认扩展详情页中的 **网站访问权限** 为 **在所有网站上**，否则点击 `.user.js` 链接时会停留在 `tampermonkey.net/script_installation.php` 中转页而无法自动弹出安装窗口。
+3. 打开 [115Master 安装链接](https://raw.githubusercontent.com/zhengwuji/115-jiaoben/main/apps/monkey/dist/115master.user.js)，在扩展弹出的确认页点击 **安装**。
+   - 如果点击链接仍停留在 `script_installation.php`（常见于代理/多扩展冲突或权限未授予），请打开篡改猴 **管理面板 -> 实用工具 -> 从 URL 导入**，粘贴上方安装链接直接安装；或下载仓库中的 [apps/monkey/dist/115master.user.js](./apps/monkey/dist/115master.user.js) 拖入扩展管理面板安装。
 4. 打开或刷新 [115 网盘文件列表](https://115.com/storage/allfiles?cid=0&mode=wangpan)。页面右下角出现 **进入 Space** 按钮，表示脚本已生效。
 
 115Master 也支持 115 浏览器 35 及以上版本，但**可能无法获得最佳体验**。
-
-脚本管理器也可选用[篡改猴（Tampermonkey）](https://www.tampermonkey.net/) v5.3.3 及以上版本。
 
 ## <img src="./.github/img/features.svg" width="24" height="24" align="absmiddle" alt="" /> 功能
 
