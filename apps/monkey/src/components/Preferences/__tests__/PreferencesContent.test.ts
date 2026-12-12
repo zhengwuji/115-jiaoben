@@ -2,16 +2,12 @@
 
 import type { VNode } from 'vue'
 import { ModalHost, PopupHost } from '@115master/ui'
-import { findByRole, getByRole, queryByRole } from '@testing-library/dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createApp, Fragment, h, nextTick } from 'vue'
-import PKG from '@/../package.json'
+import { createApp, h, nextTick } from 'vue'
 import { createLocalizedModalService } from '@/app/modal'
-import { SponsorDialog } from '@/components/Sponsor'
 import { userSettings } from '@/utils/userSettings'
-import { closePreferencesDialog, resetPreferencesDialog, usePreferencesDialog } from '../dialog'
+import { closePreferencesDialog, resetPreferencesDialog } from '../dialog'
 import PreferencesContent from '../PreferencesContent'
-import { PreferencesDialog } from '../PreferencesDialog'
 
 const userscript = vi.hoisted(() => ({
   openInTab: vi.fn(),
@@ -269,84 +265,11 @@ describe('preferences navigation rows', () => {
     ])
   })
 
-  it('renders about links as ActionRow anchors', () => {
+  it('omits third-party links and sponsor entries from about section', () => {
     const root = mountPreferences({ section: ['about'] })
-    const links = [...getSection(root, '相关链接').querySelectorAll<HTMLAnchorElement>('a.ui-action-row')]
-
-    expect(links.map(link => ({
-      label: link.querySelector('.ui-action-row__label')?.textContent,
-      href: link.getAttribute('href'),
-      target: link.getAttribute('target'),
-      title: link.getAttribute('title'),
-    }))).toEqual([
-      { label: 'GitHub 主页', href: PKG.homepage, target: '_blank', title: 'GitHub 主页' },
-      { label: '提交反馈', href: `${PKG.bugs.url}/new/choose`, target: '_blank', title: '提交反馈' },
-    ])
-    expect(links[1]!.getAttribute('rel')).toBe('noopener noreferrer')
-  })
-
-  it('opens each about link in a new tab through the userscript manager', () => {
-    const root = mountPreferences({ section: ['about'] })
-    const links = getSection(root, '相关链接').querySelectorAll<HTMLAnchorElement>('a[href]')
-
-    for (const link of links) {
-      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
-      expect(link.dispatchEvent(click)).toBe(false)
-    }
-
-    expect(userscript.openInTab.mock.calls).toEqual([
-      [PKG.homepage, { active: true }],
-      [`${PKG.bugs.url}/new/choose`, { active: true }],
-    ])
-  })
-
-  it('opens the sponsor dialog from about and returns to preferences after either action', async () => {
-    HTMLDialogElement.prototype.showModal = function () {
-      this.open = true
-    }
-    HTMLDialogElement.prototype.close = function () {
-      this.open = false
-      this.dispatchEvent(new Event('close'))
-    }
-    usePreferencesDialog()(['about'])
-    const root = mountContent(() => h(Fragment, [h(PreferencesDialog), h(SponsorDialog)]))
-    const preferencesDialog = { name: '偏好设置' }
-    const sponsorDialog = { name: '赞助 115Master' }
-
-    async function showSponsor() {
-      const preferences = await findByRole(root, 'dialog', preferencesDialog)
-      getByRole(preferences, 'button', { name: '赞助' }).click()
-      return findByRole(root, 'dialog', sponsorDialog)
-    }
-
-    const dialog = await showSponsor()
-    const close = getByRole(dialog, 'button', { name: '关闭' })
-    expect(queryByRole(root, 'dialog', preferencesDialog)).toBeNull()
-    await vi.waitFor(() => expect(document.activeElement).toBe(close))
-    close.click()
-    await vi.waitFor(() => expect(queryByRole(root, 'dialog', sponsorDialog)).toBeNull())
-    expect(localStorage.getItem('115master_sponsor_clicked_version')).toBeNull()
-
-    const link = getByRole(await showSponsor(), 'link', { name: '前往赞助' })
-    expect(link.getAttribute('href')).toBe(PKG.funding)
-    expect(link.getAttribute('target')).toBe('_blank')
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
-    link.click()
-
-    expect(localStorage.getItem('115master_sponsor_clicked_version')).toBe(PKG.version)
-    await vi.waitFor(() => expect(queryByRole(root, 'dialog', sponsorDialog)).toBeNull())
-    await findByRole(root, 'dialog', preferencesDialog)
-  })
-
-  it('lets the browser open about links when the userscript API is unavailable', () => {
-    userscript.supportsOpenInTab = false
-    const root = mountPreferences({ section: ['about'] })
-    const links = getSection(root, '相关链接').querySelectorAll<HTMLAnchorElement>('a[href]')
-
-    for (const link of links) {
-      const click = new MouseEvent('click', { bubbles: true, cancelable: true })
-      expect(link.dispatchEvent(click)).toBe(true)
-    }
+    expect(root.querySelector('section[aria-label="相关链接"]')).toBeNull()
+    expect(root.textContent).not.toContain('赞助')
+    expect(root.textContent).not.toContain('提交反馈')
   })
 
   it('keeps the desktop sidebar with expanded player child items', () => {

@@ -2,14 +2,13 @@
 // @name         115Master
 // @namespace    115Master
 // @version      2.0.2
-// @author       cbingb666
+// @author       zhengwuji
 // @description  115网盘脚本 | 超越所见
 // @license      MIT
 // @icon         data:image/svg+xml;base64,PHN2ZyBpZD0ibGctOGYybjR2N3AiIHZpZXdCb3g9IjAgMCAxMDQgMTAwIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGNvbG9yPSIjMWExYTFhIj4NCiAgPHRpdGxlPjExNU1hc3RlcjwvdGl0bGU+DQogIDxzdHlsZT4NCiAgICBAbWVkaWEgKHByZWZlcnMtY29sb3Itc2NoZW1lOiBkYXJrKSB7DQogICAgICAjbGctOGYybjR2N3AgeyBjb2xvcjogI2ZmZmZmZiAhaW1wb3J0YW50OyB9DQogICAgfQ0KICA8L3N0eWxlPg0KICA8Zz4NCiAgICA8ZyB0cmFuc2Zvcm09InJvdGF0ZSgtMjIgNTIgNTApIj4NCiAgICAgIDxwYXRoIGQ9Ik00IDUwIEE0OCAxNy41IDAgMCAxIDEwMCA1MCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSJjdXJyZW50Q29sb3IiIHN0cm9rZS13aWR0aD0iMi40IiBzdHJva2Utb3BhY2l0eT0iMC4yNCIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiAvPg0KICAgIDwvZz4NCiAgICA8cGF0aCBkPSJNNTIgNTAgTDE3Ljc1IDI5LjQzIFExOC41IDI4LjEgMjAgMjcuMiBMNDkgOS44IFE1MiA4IDU1IDkuOCBMODQgMjcuMiBRODUuNSAyOC4xIDg2LjI1IDI5LjQzIFoiIGZpbGw9ImN1cnJlbnRDb2xvciIgZmlsbC1vcGFjaXR5PSIwLjk0IiAvPg0KICAgIDxwYXRoIGQ9Ik01MiA1MCBMODYuMjUgMjkuNDMgUTg3IDMwLjc1IDg3IDMyLjUgTDg3IDY3LjUgUTg3IDcxIDg0IDcyLjggTDU1IDkwLjIgUTUzLjUgOTEuMSA1MiA5MS4xIFoiIGZpbGw9ImN1cnJlbnRDb2xvciIgZmlsbC1vcGFjaXR5PSIwLjUyIiAvPg0KICAgIDxwYXRoIGQ9Ik01MiA1MCBMNTIgOTEuMSBRNTAuNSA5MS4xIDQ5IDkwLjIgTDIwIDcyLjggUTE3IDcxIDE3IDY3LjUgTDE3IDMyLjUgUTE3IDMwLjc1IDE3Ljc1IDI5LjQzIFoiIGZpbGw9ImN1cnJlbnRDb2xvciIgZmlsbC1vcGFjaXR5PSIwLjIyIiAvPg0KICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKC0yMiA1MiA1MCkiPg0KICAgICAgPHBhdGggZD0iTTk4LjIgNTMuNSBBNDggMTcuNSAwIDAgMSA0IDUwIiBmaWxsPSJub25lIiBzdHJva2U9ImN1cnJlbnRDb2xvciIgc3Ryb2tlLXdpZHRoPSIzLjIiIHN0cm9rZS1vcGFjaXR5PSIwLjg2IiBzdHJva2UtbGluZWNhcD0icm91bmQiIC8+DQogICAgICA8Y2lyY2xlIGN4PSI5OC44IiBjeT0iNDYuMiIgcj0iOC4yIiBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtb3BhY2l0eT0iMC4xOCIgLz4NCiAgICAgIDxjaXJjbGUgY3g9Ijk4LjgiIGN5PSI0Ni4yIiByPSI0LjMiIGZpbGw9ImN1cnJlbnRDb2xvciIgLz4NCiAgICA8L2c+DQogIDwvZz4NCjwvc3ZnPg0K
-// @homepage     https://github.com/cbingb666/115master
-// @homepageURL  https://github.com/cbingb666/115master
-// @source       https://github.com/cbingb666/115master.git
-// @supportURL   https://github.com/cbingb666/115master/issues
+// @homepage     https://github.com/zhengwuji/115-jiaoben
+// @homepageURL  https://github.com/zhengwuji/115-jiaoben
+// @source       https://github.com/zhengwuji/115-jiaoben.git
 // @downloadURL  https://raw.githubusercontent.com/zhengwuji/115-jiaoben/main/apps/monkey/dist/115master.user.js
 // @updateURL    https://raw.githubusercontent.com/zhengwuji/115-jiaoben/main/apps/monkey/dist/115master.meta.js
 // @include      https://115.com/?ct*

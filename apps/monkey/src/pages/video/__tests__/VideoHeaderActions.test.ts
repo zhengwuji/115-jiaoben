@@ -363,7 +363,7 @@ it.each([false, true])('头部在文件信息就绪后显示收藏、评分和�
 it.each([
   { file: false, disabled: true },
   { file: true, disabled: false },
-])('播放器右键菜单的下载和反馈错误入口按文件信息就绪状态启用：$file', async (phase) => {
+])('播放器右键菜单的下载入口按文件信息就绪状态启用：$file', async (phase) => {
   state.file = phase.file
   state.playlist = false
   state.path = []
@@ -382,7 +382,7 @@ it.each([
     await vi.waitFor(() => {
       const menu = document.querySelector('[role="menu"][aria-label="播放器操作"]')
       expect(menu).not.toBeNull()
-      for (const label of ['下载', '反馈错误']) {
+      for (const label of ['下载']) {
         const action = [...menu!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')]
           .find(item => item.textContent?.trim() === label)
         expect(action).toBeDefined()
@@ -415,7 +415,6 @@ it('移除顶部文件操作栏并保留完整右键文件操作', async () => {
     ['置顶', '收藏', '评分', '打标签'],
     ['移动', '提到上级', '重命名'],
     ['下载', '文件信息'],
-    ['反馈错误'],
     ['删除'],
   ])
 })
@@ -719,7 +718,6 @@ it('未转码视频在右键菜单、预览图警告与播放错误兜底中提�
       ['置顶', '收藏', '评分', '打标签'],
       ['移动', '提到上级', '重命名'],
       ['下载', '加速转码', '文件信息'],
-      ['反馈错误'],
       ['删除'],
     ])
     expect(state.sourceErrorAction?.label).toBe('加速转码')

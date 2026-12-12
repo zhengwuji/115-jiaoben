@@ -7,9 +7,7 @@ import { appModal } from '@/app/modal'
 import TaskEntryDock from '@/app/TaskEntryDock'
 import {
   GlobalSearchDialog,
-  SponsorDialog,
   ToastContainer,
-  useSponsorBoot,
 } from '@/components'
 import BackgroundTaskTray from '@/components/BackgroundTasks/BackgroundTaskTray'
 import OfflineTaskHost from '@/components/OfflineTasks/OfflineTaskHost'
@@ -20,7 +18,6 @@ import { appLogger } from '@/utils/logger'
 
 const Boot = defineComponent({
   setup() {
-    useSponsorBoot()
     const stopPendingHistorySync = startPendingHistoryBootSync()
     onUnmounted(stopPendingHistorySync)
     return () => null
@@ -45,7 +42,6 @@ const App = defineComponent({
           <DndRoot>
             <ModalHost service={appModal}>
               <Boot />
-              <SponsorDialog />
               <ToastContainer>
                 <GlobalSearchDialog />
                 <PreferencesDialog />

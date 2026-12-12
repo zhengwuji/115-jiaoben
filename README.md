@@ -4,14 +4,8 @@
 
 <br/>
 
-[![GitHub Release](https://img.shields.io/github/v/release/cbingb666/115master?logo=github)](https://github.com/cbingb666/115master/releases/latest)
-[![GitHub Downloads](https://img.shields.io/github/downloads/cbingb666/115master/115master.user.js?displayAssetName=false&logo=Github)](https://github.com/cbingb666/115master/releases)
-[![Last Commit](https://img.shields.io/github/last-commit/cbingb666/115master?logo=github)](https://github.com/cbingb666/115master/commits/main)
-[![License](https://img.shields.io/github/license/cbingb666/115master)](LICENSE)
-[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-6758cc)](https://deepwiki.com/cbingb666/115master)
-[![通过爱发电赞助 115Master][afdian-badge]](https://afdian.com/a/115Master)
-
-[afdian-badge]: https://img.shields.io/badge/爱发电-已有23人发电-d34878?logo=githubsponsors&logoColor=ff92bd
+[![Last Commit](https://img.shields.io/github/last-commit/zhengwuji/115-jiaoben?logo=github)](https://github.com/zhengwuji/115-jiaoben/commits/main)
+[![License](https://img.shields.io/github/license/zhengwuji/115-jiaoben)](LICENSE)
 
 <br/>
 
@@ -96,7 +90,7 @@ https://github.com/user-attachments/assets/5b110f56-a02a-4a30-ba41-eddf5bced5ce
 
 ### Magnet 磁力链接助手
 
-在其他网站浏览磁力链接时，可以一键打开 115 离线下载窗口。详见[磁力链接使用说明](https://github.com/cbingb666/115master/discussions/238)。
+在其他网站浏览磁力链接时，可以一键打开 115 离线下载窗口。
 
 ### MCP：通过 AI 助手管理网盘
 
@@ -119,39 +113,6 @@ MCP 服务可从 npm 安装，需要 Node.js 22.19 或更高版本。[MCP 安装
 | 其他格式（如 WebM） | 取决于浏览器原生支持                                                                                                     |
 
 原画无法播放时，播放器会自动尝试其他播放方式，包括可用的转码视频。
-
-## <img src="./.github/img/faq.svg" width="24" height="24" align="absmiddle" alt="" /> 常见问题
-
-遇到安装或使用问题，可到[问答区](https://github.com/cbingb666/115master/discussions/categories/q-a)查找答案或提问。
-
-## <img src="./.github/img/contributing.svg" width="24" height="24" align="absmiddle" alt="" /> 贡献
-
-欢迎贡献代码！开发环境搭建、本地调试和工作流程见[贡献指南](CONTRIBUTING.md)。
-
-其他插件或应用接入播放器，见 [URL 唤起说明](docs/integrations/player.md)。
-
-## <img src="./.github/img/acknowledgments.svg" width="24" height="24" align="absmiddle" alt="" /> 鸣谢
-
-[@zhaohappy](https://github.com/zhaohappy) 提供了 [AvPlayer](https://zhaohappy.github.io/libmedia/docs/guide/player)
-
-## <img src="./.github/img/sponsor.svg" width="24" height="24" align="absmiddle" alt="" /> 赞助
-
-<!-- afdian-sponsors:start -->
-<p align="center">感谢 <strong>23 位朋友</strong>为 115Master 发电。</p>
-
-<p align="center">
-  <a href="https://afdian.com/a/115Master?tab=sponsor">
-    <picture>
-      <source media="(max-width: 760px)" srcset="./.github/img/sponsors-mobile.svg" />
-      <img src="./.github/img/sponsors.svg" alt="查看爱发电公开赞助名单" />
-    </picture>
-  </a>
-</p>
-
-<p align="center">
-  <a href="https://afdian.com/a/115Master"><img src="./.github/img/sponsor-button.svg" alt="成为赞助者" /></a>
-</p>
-<!-- afdian-sponsors:end -->
 
 ## <img src="./.github/img/license.svg" width="24" height="24" align="absmiddle" alt="" /> 许可证
 

@@ -303,16 +303,6 @@ export function useDrivePageActions(
       },
     }, atoms.tag, atoms.shortcut],
     ...commonGroups,
-    [{
-      id: 'feedback',
-      label: '反馈错误',
-      leading: actionIcon(I.FEEDBACK),
-      visible: computed(() => values.value.length === 1 && getFilesItemId(values.value[0]!) !== '0'),
-      onSelect: () => {
-        if (values.value.length === 1)
-          action.showFeedback(values.value[0]!.n)
-      },
-    }],
     [atoms.delete],
   ]
 

@@ -37,7 +37,6 @@ export const I = {
   KEY_ESCAPE: 'custom:keyboard-escape',
   OPEN_FOLDER: 'ion:folder-open-outline',
   RENAME: 'ion:create-outline',
-  FEEDBACK: 'ion:chatbox-ellipses-outline',
   EXPORT: 'ion:exit',
   IMPORT: 'ion:enter',
   PREVIEW_OFF: 'ion:eye-off',
@@ -113,10 +112,6 @@ export const I = {
   TAG: 'ion:pricetag-outline',
   SELECT_ALL: 'ion:checkmark-done-outline',
   INVERT: 'ion:swap-vertical-outline',
-
-  // === 品牌 ===
-  GITHUB: 'ion:logo-github',
-  SPONSOR: 'ion:cafe',
 
   // === 通用 ===
   SEARCH: 'ion:search-outline',

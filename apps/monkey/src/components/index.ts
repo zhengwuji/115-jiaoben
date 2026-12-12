@@ -15,7 +15,6 @@ export { Link } from './Link'
 export { Main } from './Main'
 export { Menu } from './Menu'
 export { DesktopSider, MobileSider, Sider, SiderContent, SiderMenuButton } from './Sider'
-export { SponsorDialog, useSponsorBoot, useSponsorDialog } from './Sponsor'
 export { TagFilterOptions, TagFilterSelector } from './TagFilterSelector'
 export { Toast, TOAST_CONTAINER_KEY, ToastContainer, useToast, useToastContainer, useToastContainerProvide } from './Toast'
 export type {

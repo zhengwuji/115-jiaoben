@@ -63,11 +63,9 @@ vi.mock('@/components', async () => {
   const { defineComponent } = await import('vue')
   return {
     GlobalSearchDialog: defineComponent({ setup: () => () => null }),
-    SponsorDialog: defineComponent({ setup: () => () => null }),
     ToastContainer: defineComponent({
       setup: (_, { slots }) => () => slots.default?.(),
     }),
-    useSponsorBoot: () => {},
   }
 })
 vi.mock('@/components/Preferences', async () => {

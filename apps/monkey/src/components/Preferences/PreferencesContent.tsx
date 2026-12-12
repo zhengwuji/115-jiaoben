@@ -14,16 +14,13 @@ import { ActionRow, FieldGroup, FieldRow, Input, scrollbar, Select, Switch, vScr
 import { playerCoreMetadata } from 'virtual:player-core-metadata'
 import { computed, defineComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import PKG from '@/../package.json'
-import { useSponsorDialog } from '@/components/Sponsor'
 import ThemeToggle from '@/components/ThemeToggle'
 import { useBrowsingPreferences } from '@/hooks/useBrowsingPreferences'
 import { useDebugMode } from '@/hooks/useDebugMode'
 import { useDriveListMode } from '@/hooks/useDriveListMode'
 import { useSearchPreferences } from '@/hooks/useSearchPreferences'
 import { I, Icon } from '@/icons'
-import { openExternalLinkInTab } from '@/utils/openExternalLinkInTab'
 import { IMAGE_CLICK_ZOOM_VALUES } from '@/utils/userSettings'
-import { ABOUT_LINKS, ABOUT_SPONSOR } from './aboutLinks'
 import AccountPreferences from './AccountPreferences'
 import CachePreferences from './CachePreferences'
 import { MotionPreferenceSelect } from './MotionPreferenceSelect'
@@ -192,7 +189,6 @@ const PreferencesContent = defineComponent({
     const browsing = useBrowsingPreferences()
     const search = useSearchPreferences()
     const debugMode = useDebugMode()
-    const openSponsor = useSponsorDialog()
     const isDesktop = ref(
       typeof window !== 'undefined' && typeof window.matchMedia === 'function'
         ? window.matchMedia(DESKTOP_MQ).matches
@@ -524,24 +520,6 @@ const PreferencesContent = defineComponent({
                         )}
                       </FieldRow>
                     ))}
-                  </FieldGroup>
-                  <FieldGroup title="相关链接" label="相关链接">
-                    {ABOUT_LINKS.map(item => (
-                      <ActionRow
-                        key={item.title}
-                        label={item.title}
-                        href={item.href}
-                        target="_blank"
-                        rel={item.rel}
-                        title={item.title}
-                        onClick={event => openExternalLinkInTab(event, item.href)}
-                      >
-                        {{ leading: () => <Icon name={item.icon} aria-hidden="true" /> }}
-                      </ActionRow>
-                    ))}
-                    <ActionRow label={ABOUT_SPONSOR.title} aria-haspopup="dialog" onClick={openSponsor}>
-                      {{ leading: () => <Icon name={ABOUT_SPONSOR.icon} aria-hidden="true" /> }}
-                    </ActionRow>
                   </FieldGroup>
                 </div>
               )}

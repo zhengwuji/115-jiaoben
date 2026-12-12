@@ -1,12 +1,9 @@
 // @vitest-environment jsdom
 
-import { Buffer } from 'node:buffer'
 import { getAllByRole, getByRole } from '@testing-library/dom'
 import { expect, it, vi } from 'vitest'
-import { defineComponent, h, nextTick } from 'vue'
-import { appModal } from '@/app/modal'
+import { nextTick } from 'vue'
 import { router } from '@/app/router'
-import { useFileBrowserDialog } from '@/components/FileBroswer/useFileBrowserDialog'
 import {
   contextmenu,
   mount,
@@ -69,11 +66,10 @@ vi.mock('@/utils/actressFaceDB', () => ({
   actressFaceDB: { init: vi.fn(), findActress: vi.fn() },
 }))
 
-const openInTab = vi.hoisted(() => vi.fn())
 vi.mock('$', async original => ({
   ...await original<typeof import('$')>(),
   GM_getValue: vi.fn(),
-  GM_openInTab: openInTab,
+  GM_openInTab: vi.fn(),
   GM_setValue: vi.fn(),
 }))
 
@@ -111,73 +107,6 @@ it('空目录右键按新建、刷新、选择分组，并禁用选择操作', a
     expect(menu!.querySelector<HTMLButtonElement>('[data-ui-action-menu-item="select-all"]')!.disabled).toBe(true)
   })
   expect(event.defaultPrevented).toBe(true)
-})
-
-it.each(['文件', '文件夹', '目录路径'])('%s 右键反馈先选择类型，再提供当前名称与代码的 GitHub 链接', async (entry) => {
-  const file = { fc: 1, fid: 'file', cid: '42', n: '示例 ipx00853hhb.mp4', ico: 'mp4', s: 1, t: 0 }
-  const folder = { fc: 0, cid: '99', pid: '42', n: '示例 ABC-123', s: 0, t: 0 }
-  const current = { fc: 0, cid: '42', pid: '0', n: '当前目录 SIV-028', s: 0, t: 0 }
-  api.getFilesWithFallback.mockImplementation(async params => ({
-    state: true,
-    data: params.cid === '0' ? [current] : [file, folder],
-    count: params.cid === '0' ? 1 : 2,
-    path: [{ cid: '0', name: '根目录' }, { cid: '42', name: current.n }],
-  }))
-  const root = await mount('/drive/42')
-  await vi.waitFor(() => expect(root.textContent).toContain(file.n))
-  const target = entry === '目录路径'
-    ? root.querySelector(`[aria-label="查看路径，当前：${current.n}"]`)!
-    : [...root.querySelectorAll('[role="listitem"]')].find(row => row.textContent?.includes(entry === '文件' ? file.n : folder.n))!
-  const menu = await contextmenu(target, '文件操作')
-  menu.querySelector<HTMLButtonElement>('[data-ui-action-menu-item="feedback"]')!.click()
-  await vi.waitFor(() => expect(document.querySelector('dialog[open]')?.textContent).toContain('影片代码提取错误'))
-  const dialog = document.querySelector<HTMLDialogElement>('dialog[open]')!
-  const links = dialog.querySelectorAll<HTMLAnchorElement>('a')
-  expect(links).toHaveLength(1)
-  expect(links[0]!.textContent).toContain('影片代码提取错误')
-  const url = new URL(links[0]!.href)
-  const expected = entry === '文件' ? [file.n, 'IPX-853'] : entry === '文件夹' ? [folder.n, 'ABC-123'] : [current.n, 'SIV-028']
-  expect(url.searchParams.get('filename-base64')).toBe(Buffer.from(expected[0]!, 'utf8').toString('base64'))
-  expect(url.searchParams.get('movie-code-base64')).toBe(Buffer.from(expected[1]!, 'utf8').toString('base64'))
-  expect(links[0]!.target).toBe('_blank')
-  links[0]!.addEventListener('click', event => event.preventDefault(), { capture: true, once: true })
-  links[0]!.click()
-  expect(openInTab).toHaveBeenCalledExactlyOnceWith(url.href, { active: true })
-  await vi.waitFor(() => expect(document.body.contains(dialog)).toBe(false))
-})
-
-it('文件浏览器右键反馈在菜单关闭后保留所点文件夹的名称', async () => {
-  api.getFilesWithFallback.mockResolvedValue({
-    state: true,
-    data: [{ fc: 0, cid: '99', pid: '42', n: '示例 IPX-853', s: 0, t: 0 }],
-    count: 1,
-    path: [{ cid: '0', name: '根目录' }, { cid: '42', name: '当前位置' }],
-  })
-  const Opener = defineComponent({
-    setup() {
-      const browser = useFileBrowserDialog()
-      return () => h('button', { onClick: () => browser.pick({ intent: 'save', initialCid: '42' }) }, '选择位置')
-    },
-  })
-  const root = await mount('/drive/42', h(Opener))
-  ;[...root.querySelectorAll('button')].find(button => button.textContent === '选择位置')!.click()
-  await vi.waitFor(() => expect(document.querySelector('[data-app-file-browser-active="true"] [role="listitem"]')).not.toBeNull())
-  const row = document.querySelector('[data-app-file-browser-active="true"] [role="listitem"]')!
-  const menu = await contextmenu(row, '文件操作')
-  menu.querySelector<HTMLButtonElement>('[data-ui-action-menu-item="feedback"]')!.click()
-  await vi.waitFor(() => expect([...document.querySelectorAll('dialog[open]')].some(dialog => dialog.textContent?.includes('影片代码提取错误'))).toBe(true))
-  const dialog = [...document.querySelectorAll('dialog[open]')].find(dialog => dialog.textContent?.includes('影片代码提取错误'))!
-  const link = dialog.querySelector<HTMLAnchorElement>('a')!
-  const url = new URL(link.href)
-  expect(url.searchParams.get('filename-base64')).toBe(Buffer.from('示例 IPX-853', 'utf8').toString('base64'))
-  expect(url.searchParams.get('movie-code-base64')).toBe('SVBYLTg1Mw==')
-  appModal.closeAll()
-  await vi.waitFor(() => {
-    expect(document.body.contains(dialog)).toBe(false)
-    expect(document.querySelector('dialog[open]')).toBeNull()
-    expect(router.currentRoute.value.query._modal).toBeUndefined()
-    expect(router.currentRoute.value.query.fb_cid).toBeUndefined()
-  })
 })
 
 it('手机端清除文件类型筛选后，删除只作用于重新选择的当前文件', async () => {

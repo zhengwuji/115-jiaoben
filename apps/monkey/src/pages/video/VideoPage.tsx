@@ -27,7 +27,6 @@ import { useDebugMode } from '@/hooks/useDebugMode'
 import { useDeleteAction } from '@/hooks/useDriveAction/useDeleteAction'
 import { useDownloadAction } from '@/hooks/useDriveAction/useDownloadAction'
 import { useFileAction } from '@/hooks/useDriveAction/useFileAction'
-import { useFileFeedbackAction } from '@/hooks/useDriveAction/useFileFeedbackAction'
 import { useFileInfoAction } from '@/hooks/useDriveAction/useFileInfoAction'
 import { useMoveAction } from '@/hooks/useDriveAction/useMoveAction'
 import { useTagAction } from '@/hooks/useDriveAction/useTagAction'
@@ -173,7 +172,6 @@ export default defineComponent({
     const fileAction = useFileAction()
     const toast = useToast()
     const { showInfo } = useFileInfoAction()
-    const { showFeedback } = useFileFeedbackAction()
     const { downloadBatch } = useDownloadAction()
     /** 移动操作 */
     const moveAction = useMoveAction()
@@ -611,17 +609,6 @@ export default defineComponent({
         tone: action.tone,
         onSelect: action.onAction,
       })))
-      const deleteGroupIndex = groups.findIndex(group => group.some(action => action.id === 'delete'))
-      groups.splice(deleteGroupIndex, 0, [{
-        id: 'feedback',
-        label: '反馈错误',
-        disabled: !fileReady.value,
-        leading: actionIcon(I.FEEDBACK),
-        onSelect: () => {
-          if (fileReady.value)
-            showFeedback(DataFileInfo.state.file_name)
-        },
-      }])
       return groups
     }
 

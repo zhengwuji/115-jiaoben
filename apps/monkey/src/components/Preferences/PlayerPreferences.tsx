@@ -99,14 +99,7 @@ const PlayerPreferences = defineComponent({
                     <PreferenceHelp title="自动播放帮助">
                       <div class="space-y-2 p-3 text-sm">
                         <p class="ui-text-muted">进入播放页后自动开始播放。</p>
-                        <a
-                          class="link link-hover"
-                          href="https://github.com/cbingb666/115master/discussions/206"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          如何开启声音？
-                        </a>
+                        <p class="ui-text-muted text-xs">若被浏览器静音，可在浏览器站点设置中为 115.com 允许自动播放声音。</p>
                       </div>
                     </PreferenceHelp>
                   ),
